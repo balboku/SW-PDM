@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, getBatchCheckoutPreview, undoCheckOutDocument } from '../lib/api';
+import { isBatchPreview } from '../lib/vault-model';
+import { allSelectedLocksReleased, blockingWorkflowChecks, type WorkflowFileCheck, type WorkflowOutcome } from '../lib/workflow-feedback';
 import { Modal, Button } from './ui';
 
 type Version = { versionId: number; versionNo: number; lifecycleState: string };
@@ -9,10 +11,15 @@ type Use = { documentId: number; versionId: number; versionNo: number; fileName:
   referencesOlderVersion: boolean; isSuppressed: boolean; depth: number; evidence: string };
 type Impact = { uses: Use[]; candidates: unknown[]; truncated: boolean; cycleDetected: boolean };
 type Plan = { token: string; files: FileRow[]; rootDocumentId: number; expiresAt: string; impact: Impact };
-type Check = { documentId: number; fileName: string; state: string; nextStep: string };
-type Review = { reviewId: string; canApply: boolean; files: Check[]; updateCount: number };
+type Review = { reviewId: string; canApply: boolean; files: WorkflowFileCheck[]; updateCount: number };
 const labels: Record<string, string> = { Reused: '沿用版本', CreateVersion: '預計建立新版', CreatedVersion: '已建立新版',
-  ChangedWithoutCheckout: '未出庫卻已修改', NotProvided: '未提供／未檢查', ReferenceOnlySelection: '僅供參照，不更新庫內版本' };
+  ChangedWithoutCheckout: '未出庫卻已修改', NotProvided: '套件缺少此檔案', ReferenceOnlySelection: '僅供參照，不更新庫內版本' };
+
+async function loadRestorePreview(documentId: number, actor: string, batchId: string) {
+  const data = await getBatchCheckoutPreview(documentId, actor.trim(), batchId);
+  if (!isBatchPreview(data, documentId, batchId, actor)) throw new Error('Invalid checkout batch preview');
+  return data;
+}
 
 export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
   isOpen: boolean; documentId: number; versionId: number; onClose: () => void;
@@ -28,13 +35,19 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
   const [upload, setUpload] = useState<File | null>(null);
   const [reason, setReason] = useState('');
   const [review, setReview] = useState<Review | null>(null);
-  const [result, setResult] = useState<{ documentId: number; versionNo: number; outcome: string }[] | null>(null);
+  const [result, setResult] = useState<WorkflowOutcome[] | null>(null);
+  // undefined: checking; null: could not verify; a number: verified batch count.
+  const [restorableCount, setRestorableCount] = useState<number | null | undefined>();
+  const [lockCheckAttempt, setLockCheckAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [precheckError, setPrecheckError] = useState('');
   const [message, setMessage] = useState('');
+  const feedbackHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     setPlan(null); setImpact(null); setBatchId(null); setRestore(null); setReview(null); setResult(null);
-    setParents([]); setOverrides({}); setRoles({}); setUpload(null); setError(''); setMessage('');
+    setRestorableCount(undefined);
+    setParents([]); setOverrides({}); setRoles({}); setUpload(null); setError(''); setPrecheckError(''); setMessage('');
     const token = sessionStorage.getItem(`pdm-workflow-${documentId}`);
     let current = true;
     if (token) {
@@ -58,13 +71,15 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
       .catch(() => { if (current) setError('影響分析未載入，請關閉後重新開啟工作套件。'); });
     return () => { current = false; };
   }, [isOpen, documentId, impact]);
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, errorTarget: 'workflow' | 'precheck' = 'workflow') => {
     if (busy) return;
     setBusy(true); setError(''); setMessage('');
     try { await action(); } catch (e: any) {
       let problem = e.response?.data;
       if (problem instanceof Blob) { try { problem = JSON.parse(await problem.text()); } catch { problem = null; } }
-      setError(problem?.detail || '操作未完成，請保留本機檔案並重新檢查；不要重複送出。');
+      const detail = problem?.detail || '操作未完成，請保留本機檔案並重新檢查；不要重複送出。';
+      if (errorTarget === 'precheck') setPrecheckError(detail);
+      else setError(detail);
     } finally { setBusy(false); }
   };
   const preview = async (selection = overrides, selectedParents = parents) => {
@@ -82,14 +97,53 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
   };
   const selected = plan?.files.filter(row => roles[row.file.documentId] !== 'reference') ?? [];
   const automatic = selected.filter(row => roles[row.file.documentId] === 'auto');
+  const selectedLocksReleased = !!result && allSelectedLocksReleased(selected.map(row => row.file.documentId), result);
+  useEffect(() => {
+    if (!isOpen || !result || !batchId || selectedLocksReleased) return;
+    let current = true;
+    setRestorableCount(undefined);
+    loadRestorePreview(documentId, actor, batchId)
+      .then(data => { if (current) setRestorableCount(data.restorableCount); })
+      .catch(() => { if (current) setRestorableCount(null); });
+    return () => { current = false; };
+  }, [isOpen, result, batchId, selectedLocksReleased, documentId, actor, lockCheckAttempt]);
+  useEffect(() => {
+    if (!isOpen || !(result || precheckError || review?.canApply === false)) return;
+    feedbackHeading.current?.focus({ preventScroll: true });
+    feedbackHeading.current?.scrollIntoView({ block: 'center' });
+  }, [isOpen, precheckError, review, result]);
+  const close = () => {
+    if (busy) return;
+    if (result && (selectedLocksReleased || restorableCount === 0)) {
+      sessionStorage.removeItem(`pdm-workflow-${documentId}`);
+      setPlan(null); setBatchId(null); setResult(null); setReview(null); setRestore(null); setUpload(null); setReason('');
+      setRestorableCount(undefined); setPrecheckError(''); setMessage('');
+    }
+    onClose();
+  };
+  const blockers = review && !review.canApply ? blockingWorkflowChecks(review.files) : [];
+  const canShowRestore = !!batchId && (!result || (!selectedLocksReleased && (restorableCount ?? 0) > 0));
   const parentOptions = Array.from(new Map((impact?.uses ?? []).filter(u => u.isCurrentParent && u.evidence === 'StoredVersionLink')
     .map(u => [u.documentId, u])).values());
-  return <Modal isOpen={isOpen} onClose={() => { if (!busy) onClose(); }} title="工作套件：只出庫要修改的圖檔">
+  return <Modal isOpen={isOpen} onClose={close} title="工作套件：只出庫要修改的圖檔">
     <div className="min-w-0 space-y-4 text-sm text-gray-200" aria-busy={busy}>
-      <p>完整取得參照，明確選擇修改範圍；工程圖的 3D 參照不必一起出庫。</p>
       {error && <div role="alert" className="break-words rounded border border-red-700 bg-red-950/30 p-3">{error}</div>}
-      {message && <p role="status" className="rounded border border-green-700 p-3">{message}</p>}
+      {message && !result && <p role="status" className="rounded border border-green-700 p-3">{message}</p>}
       {busy && <p role="status">正在檢查，請稍候；完成前請勿關閉視窗。</p>}
+      {result ? <>
+        <div role="status" className="space-y-2 rounded border border-green-700 p-3">
+          <h3 ref={feedbackHeading} tabIndex={-1} className="font-semibold">入庫處理完成</h3>
+          {selectedLocksReleased ? <p>本次出庫的修改鎖已解除，可返回圖檔中心查看新版。</p> :
+            !batchId || restorableCount === null ? <p>目前無法確認本批次的鎖定狀態。請重新檢查，或返回圖檔中心查看各檔案的出庫狀態。</p> :
+            restorableCount === undefined ? <p>正在確認本批次是否仍有可復原的鎖…</p> :
+            restorableCount > 0 ? <p>本批次仍有 {restorableCount} 份鎖可復原。不再修改時，可先預覽再解除。</p> :
+            <p>本批次沒有可復原的鎖。若圖檔仍有其他出庫鎖，請回圖檔中心確認。</p>}
+          {result.map(row => <p key={row.documentId}>文件 {row.documentId} · Ver.{row.versionNo} · {labels[row.outcome] || '未知結果，請查版本紀錄'}</p>)}
+        </div>
+        {!selectedLocksReleased && batchId && restorableCount === null && <Button variant="secondary" disabled={busy}
+          onClick={() => setLockCheckAttempt(attempt => attempt + 1)}>重新檢查批次鎖定</Button>}
+      </> : <>
+      <p>完整取得參照，明確選擇修改範圍；工程圖的 3D 參照不必一起出庫。</p>
       <details open={!plan}>
         <summary className="cursor-pointer font-semibold">1. 影響分析與套件範圍</summary>
         {!impact ? <p className="mt-2">載入跨版本關聯中…</p> : <div className="mt-2 space-y-2">
@@ -151,39 +205,52 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
         {batchId && <>
           <p className="break-all text-amber-300">本次批次 {batchId}。關閉視窗不會取消鎖；請保留下載套件，或使用下方安全復原。</p>
           <Button variant="secondary" disabled={busy} onClick={() => run(() => download(plan.token))}>重新下載同一套件</Button>
-          {!result && <>
             <label className="block">2. 上傳修改後的完整 ZIP<input type="file" accept=".zip" className="mt-2 block w-full min-w-0" disabled={busy}
-              onChange={e => { setUpload(e.target.files?.[0] ?? null); setReview(null); }} /></label>
+              onChange={e => { setUpload(e.target.files?.[0] ?? null); setReview(null); setPrecheckError(''); }} /></label>
             <label className="block">變更原因<textarea className="mt-1 block w-full rounded bg-gray-800 p-2" value={reason} maxLength={1000} disabled={busy}
-              onChange={e => { setReason(e.target.value); setReview(null); }} /></label>
+              onChange={e => { setReason(e.target.value); setReview(null); setPrecheckError(''); }} /></label>
             <Button disabled={busy || !upload || !reason.trim()} onClick={() => run(async () => {
               const form = new FormData(); form.append('file', upload!); form.append('reason', reason);
-              setReview(null); setReview((await api.post(`/api/workflows/${plan.token}/precheck`, form, { headers: { 'Content-Type': 'multipart/form-data' } })).data);
-            })}>預檢修改與參照版本</Button>
-          </>}
-          {review && !result && <div className="space-y-2">
+              setReview(null); setPrecheckError('');
+              setReview((await api.post(`/api/workflows/${plan.token}/precheck`, form, { headers: { 'Content-Type': 'multipart/form-data' } })).data);
+            }, 'precheck')}>預檢修改與參照版本</Button>
+          {(precheckError || review?.canApply === false) && <div role="alert" className="space-y-2 break-words rounded border border-amber-600 bg-amber-950/30 p-3">
+            <h3 ref={feedbackHeading} tabIndex={-1} className="font-semibold">預檢未通過，不能入庫</h3>
+            <p>依下列原因修正檔案，重新選擇完整 ZIP，再按「預檢修改與參照版本」。</p>
+            {precheckError ? <p>{precheckError}</p> : blockers.length > 0 ? <ul className="space-y-2">
+              {blockers.map(file => <li key={file.documentId} className="rounded border border-gray-700 p-2">
+                <p className="break-all font-medium">{file.fileName} · {labels[file.state]}</p><p>{file.nextStep}</p>
+              </li>)}
+            </ul> : <p>未取得明確的阻擋明細。請保留修改檔，重新下載同一套件核對檔案；若仍無法預檢，請聯絡維護人員。</p>}
+          </div>}
+          {review?.canApply && <div className="space-y-2">
             <h3 className="font-semibold">3. 確認預檢：預計建立 {review.updateCount} 份新版</h3>
             {review.files.map(file => <div className="break-all rounded border border-gray-700 p-2" key={file.documentId}><p>{file.fileName} · {labels[file.state] || '未知結果'}</p><p>{file.nextStep}</p></div>)}
-            {!review.canApply && <p className="text-amber-300">請先處理未出庫修改／缺檔，再重新上傳預檢。</p>}
-            <Button disabled={busy || !review.canApply} onClick={() => run(async () => {
-              const response = await api.post(`/api/workflows/${plan.token}/apply`, { reviewId: review.reviewId }); setResult(response.data.files);
+            <Button disabled={busy} onClick={() => run(async () => {
+              const response = await api.post(`/api/workflows/${plan.token}/apply`, { reviewId: review.reviewId });
+              setRestore(null); setRestorableCount(undefined); setResult(response.data.files);
             })}>確認重建並入庫修改集</Button>
             <p>將啟動獨立 SolidWorks 檢查。請先儲存並關閉既有 SolidWorks；檢查失敗不建立新版。</p>
           </div>}
-      {result && <><div role="status"><h3 className="font-semibold">處理結果</h3>{result.map(row => <p key={row.documentId}>文件 {row.documentId} · Ver.{row.versionNo} · {labels[row.outcome] || '未知結果，請查版本紀錄'}</p>)}</div>
-        <Button variant="secondary" disabled={busy} onClick={() => { sessionStorage.removeItem(`pdm-workflow-${documentId}`); setPlan(null); setBatchId(null); setResult(null); setReview(null); setRestore(null); }}>開始新的工作預覽</Button></>}
-          <details><summary>取消本次新取得的鎖</summary>
-            <Button variant="secondary" disabled={busy} onClick={() => run(async () => setRestore(await getBatchCheckoutPreview(documentId, actor.trim(), batchId)))}>預覽可復原項目</Button>
+        </>}
+      </>}
+      </>}
+      {canShowRestore && batchId && <details><summary>取消本次新取得的鎖</summary>
+            <Button variant="secondary" disabled={busy} onClick={() => run(async () => {
+              const data = await loadRestorePreview(documentId, actor, batchId);
+              setRestore(data);
+              if (result) setRestorableCount(data.restorableCount);
+            })}>預覽可復原項目</Button>
             {restore && <><p>可解除 {restore.restorableCount} 份；既有鎖、已入庫或後續新鎖不會解除。</p>
               {restore.items.map((item: any) => <p className="break-all" key={item.documentId}>{item.fileName} · {item.reason}</p>)}
               <Button disabled={busy || !restore.canRestore} onClick={() => run(async () => {
                 await undoCheckOutDocument(documentId, { actor: actor.trim(), includeBatch: true, batchId });
-                setRestore(null); setReview(null); setMessage('已安全處理本次批次；請關閉並重新開啟工作套件，建立新的修改計畫。');
+                setRestore(null); setReview(null); setPrecheckError('');
+                if (result) { setRestorableCount(undefined); setLockCheckAttempt(attempt => attempt + 1); }
+                else setMessage('已安全處理本次批次；請關閉並重新開啟工作套件，建立新的修改計畫。');
               })}>確認解除本次可復原鎖</Button></>}
-          </details>
-        </>}
-      </>}
-      <div className="pt-2"><Button variant="secondary" disabled={busy} onClick={onClose}>關閉（不自動取消出庫）</Button></div>
+          </details>}
+      <div className="pt-2"><Button variant="secondary" disabled={busy} onClick={close}>{result ? '返回圖檔中心' : batchId ? '關閉（不自動取消出庫）' : '關閉'}</Button></div>
     </div>
   </Modal>;
 }
