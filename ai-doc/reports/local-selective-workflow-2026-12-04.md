@@ -18,3 +18,37 @@
 - 移除 Windows 舊的 `start-system.cmd` 與 `start.ps1`。新版 `Start-DEV017.cmd` 和 `Manage-Release.ps1 -Mode Rollback` 不依賴這兩個舊入口；不移除回復成品或更動其他歷史分支。
 - 已核對 5000 的程序路徑與兩個已驗證 DLL 的雜湊、5432/swpdm 的目標、9 筆 EF 遷移紀錄與 DEV-017 分支一致。透過目前部署版本執行一次 migration：`applied=false`，待辦 0 → 0，無新 migration／DDL。未執行其他分支的 migration。
 - 執行前後的唯讀快照相同，SHA256 皆為 `2BF12E9D6D89EF5478F378164D0BE59C490F554A113261F0EBCB94834DDEE230`。本機證據在發布目錄的 `proof/migration-1600936b9d844c47a4b72fd65a5c9375/`。
+
+## 部署後續：修正繁中環境啟動器誤報
+
+2026-12-04 在本機發布目錄以未修改的 `Start-DEV017.cmd` 實測。繁體中文 Windows 的預設字碼頁 950、Windows PowerShell 5.1 下，服務已啟動，但 `curl.exe` 的 UTF-8 中文回應經原生輸出管線解碼後損毀，導致 `ConvertFrom-Json` 失敗、啟動器回傳 1。
+
+[修正補丁](../../scripts/patches/dev017-launcher-cp950.patch)只修改 `Manage-Release.ps1`：直接解碼 HTTP 回應串流為 UTF-8，仍要求 HTTP 409 及 `WORKFLOW_EXPIRED`；Start 模式以具名互斥鎖保護連接埠檢查、啟動與健康檢查。在前一次啟動放鎖後，後續呼叫重新確認並沿用相同服務，不另啟一套。入口 CMD、靜態成品與發布清單均未改。
+
+| 本機實測（字碼頁 950） | 結果 |
+| --- | --- |
+| 修正後、服務已運行時執行新版入口 | 顯示 `PASS`、回傳 0 |
+| 停止已確認的 API 和前端後，並行執行入口兩次 | 兩次皆 `PASS`、回傳 0；只有一組新 API／前端 PID，每個連接埠各產生一組輸出及錯誤日誌 |
+| 服務就緒後，並行再執行三次 | 三次皆 `PASS`、回傳 0；PID 和啟動日誌不變 |
+| [隔離 HTTP 回應測試](../qc/dev017-launcher-2026-12-04/Test-Smoke.ps1) | 中文 UTF-8 加正確狀態與代碼通過；錯誤 HTTP 狀態、錯誤代碼、無效 JSON 均被拒 |
+| 最後健康檢查 | 本機 API 健康、區網位址的前端頁面與 API 查詢皆回 HTTP 200；未把同主機結果當作另一台實體裝置驗收 |
+| 現行資料保護 | 前後唯讀快照雜湊一致，涵蓋業務資料、歷史 BOM、遷移紀錄、結構、序列及 Vault 原檔。未執行 migration、未寫入資料庫或 Vault |
+
+### 補丁重現方式
+
+安裝版啟動器未納入版本控制；此補丁只包含本次差異，不含原始機器設定、發布包或現行資料。應只對已知版本的 `Manage-Release.ps1` 套用。以下命令先在**未修正的暫存副本**驗證；`$patch` 為 repo 裡補丁檔的絕對路徑，`$stagedRelease` 為包含該腳本的獨立暫存目錄。
+
+```powershell
+Push-Location -LiteralPath $stagedRelease
+try {
+    git -c core.autocrlf=false apply --check $patch
+    if ($LASTEXITCODE -ne 0) { throw 'Launcher does not match the patch preimage.' }
+    git -c core.autocrlf=false apply $patch
+    if ($LASTEXITCODE -ne 0) { throw 'Launcher patch did not apply.' }
+    Get-FileHash -LiteralPath .\Manage-Release.ps1 -Algorithm SHA256
+} finally { Pop-Location }
+```
+
+- 補丁前 SHA-256：`01020683F19C05BCFC5D5DE61721C5E3EE361ACD833ECBE1C36123CBA5E7EF9C`。
+- 補丁後 SHA-256：`AACC5DD3CF8828CD6D4F47C5FE195689A9E4CFD61E413A2C485AE21EA3DF6FFF`，與本機通過驗證的安裝腳本相同。
+- 隔離測試：在 Windows PowerShell 5.1 執行 `powershell.exe -NoProfile -File .\ai-doc\qc\dev017-launcher-2026-12-04\Test-Smoke.ps1 -Launcher <patched-script-path>`。只擷取補丁後腳本的 HTTP 檢查函式，不執行啟動腳本本身；測試使用臨時 loopback 埠，不連資料庫或 Vault。

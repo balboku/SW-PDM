@@ -1,0 +1,2 @@
+# Preserve the exact patch context for the installed launcher (LF).
+dev017-launcher-cp950.patch text eol=lf
