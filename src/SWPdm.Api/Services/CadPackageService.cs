@@ -24,7 +24,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
     public const long MaxBytes = 512L * 1024 * 1024;
 
     public async Task<byte[]> BuildAsync(long rootVersionId, bool useLatest = false, string[]? versionOverrides = null,
-        bool includeDrawings = false, CancellationToken cancellationToken = default)
+        bool includeDrawings = false, CancellationToken cancellationToken = default, long[]? additionalRootVersionIds = null)
     {
         if (rootVersionId <= 0) throw new ArgumentException("請選擇有效的根圖檔版本。");
         var overrides = new Dictionary<long, long>();
@@ -45,7 +45,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                     ? IsolationLevel.Serializable : IsolationLevel.RepeatableRead, cancellationToken);
             if (db.Database.IsNpgsql()) await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
             var builder = new Builder(db, storage, cad, workspace, useLatest, overrides, includeDrawings, cancellationToken);
-            return await builder.Build(rootVersionId);
+            return await builder.Build(rootVersionId, additionalRootVersionIds ?? []);
             // Disposing rolls back the read-only transaction; never SaveChanges/Migrate/EnsureCreated here.
         }
         catch (OperationCanceledException) { throw; }
@@ -73,6 +73,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
         public CadPackageInspection? Inspection;
         public string SourceHash = "";
         public string OutputHash = "";
+        public string BomHash = "";
         public bool Expanded;
     }
     private sealed record Binding(string Original, long Target, string Configuration, string ParentConfiguration, CadReferencePurpose Purpose, bool? Suppressed);
@@ -88,12 +89,13 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
         private long totalBytes;
         private string work = Path.Combine(workspace, "work");
 
-        public async Task<byte[]> Build(long requestedRoot)
+        public async Task<byte[]> Build(long requestedRoot, long[] additionalRoots)
         {
             foreach (var item in overrides)
                 if ((await Version(item.Key)).DocumentId != (await Version(item.Value)).DocumentId)
                     throw new ArgumentException("指定版本不屬於同一份圖檔，未建立下載套件。");
             long selectedRoot = await Add(requestedRoot);
+            foreach (long extra in additionalRoots.Distinct()) await Add(extra);
             await Expand();
             Directory.CreateDirectory(work);
             using var session = OpenSession();
@@ -128,7 +130,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                             var candidatesByPath = await db.DocumentVersions.AsNoTracking().Include(v => v.Document)
                                 .Where(v => normalized.Contains(v.SourceFilePath.Replace("\\", "/").ToLower())).Take(MaxFiles + 1).ToListAsync(ct);
                             if (candidatesByPath.Count == 0)
-                                throw Error("PACKAGE_REFERENCE_MISSING", "CAD有尚未明確入庫的外部依賴，請先確認來源與版本。", node);
+                                throw Error("PACKAGE_REFERENCE_MISSING", $"CAD有尚未明確入庫的外部依賴（{Path.GetFileName(reference.Path)}），請先確認來源與版本。", node);
                             var explicitCandidates = candidatesByPath.Where(v => overrides.ContainsKey(v.VersionId)).ToArray();
                             if (candidatesByPath.Count == 1) target = await Add(candidatesByPath[0].VersionId);
                             else if (explicitCandidates.Length == 1) target = await Add(explicitCandidates[0].VersionId);
@@ -168,6 +170,8 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                 {
                     ct.ThrowIfCancellationRequested();
                     try { session.Rewrite(Path.Combine(work, node.Name), replacements); }
+                    catch (NativeReferenceCacheConflictException error)
+                    { throw Error("PACKAGE_NATIVE_CACHE_CONFLICT", error.Message, node); }
                     catch (Exception error) when (error is not OperationCanceledException)
                     { throw Error("PACKAGE_REWRITE_FAILED", "副本參照重寫或儲存失敗，未提供不完整套件。", node); }
                 }
@@ -212,8 +216,11 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                 files = nodes.Values.OrderBy(n => n.Version.VersionId).Select(n => new
                 {
                     n.Version.DocumentId, n.Version.VersionId, n.Version.VersionNo, n.Version.RevisionLabel,
+                    n.Version.Document.CurrentVersionId,
                     documentType = n.Version.Document.DocumentType, fileName = n.Name,
                     sourceSha256 = n.SourceHash, packageSha256 = n.OutputHash,
+                    bomSha256 = n.BomHash,
+                    configurations = n.Inspection!.Configurations,
                     dependencies = n.Bindings.Select(b => new { versionId = b.Target, fileName = nodes[b.Target].Name,
                         configuration = b.Configuration, parentConfiguration = b.ParentConfiguration, purpose = b.Purpose.ToString(), suppressed = b.Suppressed }).Distinct(),
                     virtualReferenceCount = n.Inspection!.References.Count(r => r.IsVirtual == true)
@@ -246,6 +253,8 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
         {
             ct.ThrowIfCancellationRequested();
             try { return session.Inspect(Path.Combine(work, node.Name)); }
+            catch (NativeReferenceCacheConflictException error)
+            { throw Error("PACKAGE_NATIVE_CACHE_CONFLICT", error.Message, node); }
             catch (Exception error) when (error is not OperationCanceledException)
             { throw Error("PACKAGE_NATIVE_FAILED", "無法完整讀取CAD副本的所有參照，未產生套件。", node); }
         }
@@ -282,6 +291,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                 {
                     node.Expanded = true;
                     var rows = await db.BomOccurrences.AsNoTracking().Where(b => b.ParentVersionId == node.Version.VersionId).ToListAsync(ct);
+                    node.BomHash = WorkflowTickets.BomHash(rows);
                     foreach (var row in rows.Where(r => !r.IsVirtual))
                     {
                         if (row.ChildVersionId == null || row.ReferenceStatus != "Resolved")

@@ -1,5 +1,25 @@
 # 隔離驗證
 
+## 2026-12-03：DEV-017 選擇性修改與父組件連動
+
+- 契約：`ai-doc/decisions/ADR-006-selective-edit-workflow.md`；結果／限制：`ai-doc/qc/selective-workflow-qc-2026-12-03.md`。
+- 12-04同一API成品：SQLite／私有PG全套各176/176，前端邏輯36/36；原生三層幾何修改、成品搬移重開與快取衝突負向通過。複雜CAD／跨實機仍待驗。
+- 同一 ContractTests 專案新增21項工作流程案例，只有受控記憶體 SQLite／55433 contract GUID 庫與私有 Vault。
+  `dotnet test tests/SWPdm.ContractTests -c Release --filter FullyQualifiedName~Workflow`；2026-12-04增為22項工作流程、12項組態／旗標與7項快取檢查，含套件衝突拒絕，全套176項；前端純邏輯重跑36項。
+- UI fixture5010新增 WORK-C／B／A／REF／D；總數65。工作套件的合成 CAD／工程 validator 只存在測試程式，不能當真 CAD 驗收。
+  前端先明示 `VITE_PDM_API_URL=http://127.0.0.1:5010`，使用5175；不要在5000／5174服務樹重建／啟動舊腳本。
+- `New-WorkflowTestUpload.ps1` 只接受合成 WORK-* JSON 套件，產生全新 TEMP 副本；拒絕修改真 CAD。
+- 原生 verifier：明示 `SWPDM_DEV017_DM_KEY`，兩參數為 TEMP 私有 `swpdm_dev017_native_<GUID>` 及其 `cad/` 中的根檔名。
+  全新 SQLite、私有 Vault、真正 DM 與 SW SDK。`--generate` 使用空的 `cad/` 與已安裝的明示範本，建立全新單實體零件及兩層組件；也可明示提供一份自足零件副本。
+  既有 SW 工作階段不會操作；本機COM自動啟閉及健康三層連動已通過，不必再以手動重開當成恢復條件。不得把合成回歸當成原生成功。
+  種子使用不同 `source__` 名稱，避免測試器同名搬移先產生矛盾快取。既有矛盾以409拒絕，不自動修復原檔。
+  `--verify-shipped`：把伺服器成品ZIP解壓到新私有 `cad/`，不先重寫參照，根組件先開、重建儲存並完整關閉後用新SW工作階段重開。
+  `--geometry`：使用 `--generate` 建立的三層10mm立方體副本，真SDK把擠出深度加倍後執行完整工作流程；再下載、以新SW工作階段讀取零件體積，必須為原值兩倍。
+  所有原始樣本／歷史不變；幾何／退出逾時不得當成成功。native仍運行時保留自己的workspace，不刪活躍副本。
+  `--verify-cache-block`：只在故障CAD副本核對原生衝突拒絕與前後SHA；診斷模式 `--reference-probe`／`--relocation-probe` 對照不同名稱替換及同名搬移。
+  失敗結果包含去除DM key的診斷、原生參照差異；入庫失敗另核對隔離版本／BOM／來源檔案是否保留，證據不包含原生CAD副本。
+- 任何 migration／現行5432／正式Vault修復或目前服務套用都不屬於這些命令。
+
 ## 2026-10-26：DEV-015 Vault 完整清單與異常／批次 UI
 
 權威契約見 [ADR-005](../ai-doc/decisions/ADR-005-vault-integrity-ui.md)，[QC](../ai-doc/qc/vault-integrity-qc-2026-10-26.md)含首次失敗與修復證據。

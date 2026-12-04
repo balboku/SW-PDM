@@ -15,17 +15,20 @@ public sealed record CadPackageInspection(SolidWorksDocumentKind Kind, IReadOnly
 public sealed class SolidWorksPackageSession : IDisposable
 {
     private readonly string workspace;
+    private readonly IReadOnlyCollection<string>? referenceTargets;
 #if SOLIDWORKS_DOCUMENT_MANAGER
     private readonly SwDMClassFactory factory;
     private readonly SwDMApplication4 application;
 #endif
-    public SolidWorksPackageSession(string key, string workspaceRoot)
+    public SolidWorksPackageSession(string key, string workspaceRoot, IReadOnlyCollection<string>? referenceTargets = null)
     {
+        this.referenceTargets = referenceTargets;
         workspace = Path.GetFullPath(workspaceRoot);
         string name = Path.GetFileName(workspace);
+        string prefix = referenceTargets == null ? "swpdm_package_" : "swpdm_workflow_";
         if (Path.GetDirectoryName(workspace) != Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) ||
-            !name.StartsWith("swpdm_package_", StringComparison.Ordinal) ||
-            !Guid.TryParseExact(name["swpdm_package_".Length..], "N", out _))
+            !name.StartsWith(prefix, StringComparison.Ordinal) ||
+            !Guid.TryParseExact(name[prefix.Length..], "N", out _))
             throw new ArgumentException("Package adapter requires an owned GUID workspace.");
 #if SOLIDWORKS_DOCUMENT_MANAGER
         if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException("Document Manager license is not configured.");
@@ -50,7 +53,9 @@ public sealed class SolidWorksPackageSession : IDisposable
     public void Rewrite(string copiedFile, IReadOnlyDictionary<string, string> replacements)
     {
         GuardCopy(copiedFile);
-        foreach (string target in replacements.Values) GuardCopy(target);
+        foreach (string target in replacements.Values)
+            // Workflow targets are validated Vault paths supplied by the coordinator, never opened writable here.
+            if (referenceTargets?.Contains(Path.GetFullPath(target), StringComparer.OrdinalIgnoreCase) != true) GuardCopy(target);
 #if SOLIDWORKS_DOCUMENT_MANAGER
         Open(copiedFile, true, document =>
         {
@@ -246,10 +251,7 @@ public sealed class SolidWorksPackageSession : IDisposable
     {
         document.GetChangedReferences(out object oldPaths, out object newPaths);
         var old = Strings(oldPaths); var updated = Strings(newPaths);
-        if (old.Length != updated.Length) throw new InvalidOperationException("Native changed-reference arrays differ.");
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < old.Length; i++) result[old[i]] = updated[i];
-        return result;
+        return NativeReferenceCache.ValidateChanges(old, updated);
     }
     private static string ComponentKey(ISwDMComponent6 component) => component switch
     {

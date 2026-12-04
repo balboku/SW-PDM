@@ -19,6 +19,7 @@ internal sealed class FakePackageCad : ICadPackageSessionFactory, ICadPackageSes
     public ICadPackageSession Open(string workspace) { lock (Workspaces) Workspaces.Add(workspace); if (Fault == "open") throw new InvalidOperationException("private key/path must not escape"); return this; }
     public CadPackageInspection Inspect(string file)
     {
+        if (Fault == "cacheConflict") throw new NativeReferenceCacheConflictException();
         if (Fault == "inspect" || (Fault == "relocated" && Path.GetDirectoryName(file)!.EndsWith("relocated"))) throw new InvalidOperationException("private path");
         var doc = JsonSerializer.Deserialize<SyntheticPackageCad>(File.ReadAllText(file))!;
         var references = doc.References.Select(r =>
@@ -33,7 +34,11 @@ internal sealed class FakePackageCad : ICadPackageSessionFactory, ICadPackageSes
         if (Fault == "rewrite") throw new InvalidOperationException("synthetic Save failure / private path");
         if (Fault == "noop") return;
         var doc = JsonSerializer.Deserialize<SyntheticPackageCad>(File.ReadAllText(file))!;
-        doc = doc with { References = Fault == "drop" ? [] : doc.References.Select(r => replacements.TryGetValue(r.Path, out string? target) ? r with { Path = target } : r).ToArray() };
+        doc = doc with { References = Fault == "drop" ? [] : doc.References.Select(r => {
+            string local = Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileName(r.Path));
+            string effective = File.Exists(r.Path) ? r.Path : File.Exists(local) ? local : r.Path;
+            return replacements.TryGetValue(effective, out string? target) || replacements.TryGetValue(r.Path, out target) ? r with { Path = target! } : r;
+        }).ToArray() };
         if (Fault == "configChange") doc = doc with { Configurations = ["Unexpected"] };
         if (Fault == "childConfig") doc = doc with { References = doc.References.Select(r => r with { ChildConfiguration = "Unexpected" }).ToArray() };
         if (Fault == "virtualDrop") doc = doc with { References = doc.References.Where(r => r.IsVirtual != true).ToArray() };
@@ -42,8 +47,22 @@ internal sealed class FakePackageCad : ICadPackageSessionFactory, ICadPackageSes
     public void Dispose() { }
 }
 
-public sealed class PackageTests
+public sealed partial class PackageTests
 {
+    [Fact]
+    public async Task NativeCacheConflictIsActionableWithoutChangingTheDatabase()
+    {
+        await using var h = await Fixture(); string before = await Snapshot(h); h.PackageCad.Fault = "cacheConflict";
+        var response = await h.Client.GetAsync("/api/assemblies/1/download-zip");
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        string body = await response.Content.ReadAsStringAsync();
+        using var problem = JsonDocument.Parse(body);
+        Assert.Equal("PACKAGE_NATIVE_CACHE_CONFLICT", problem.RootElement.GetProperty("code").GetString());
+        Assert.Contains("Vault", problem.RootElement.GetProperty("detail").GetString());
+        Assert.DoesNotContain("C:\\", problem.RootElement.GetProperty("detail").GetString());
+        Assert.Equal(before, await Snapshot(h)); AssertClean(h);
+    }
+
     [Theory]
     [InlineData("configChange")]
     [InlineData("childConfig")]

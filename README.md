@@ -10,19 +10,21 @@
 
 ## 🚀 快速啟動
 
-本專案提供了一鍵啟動腳本。Windows 主機在專案根目錄下執行：
+已部署 DEV-017 的 Windows 主機使用本機發布目錄的啟動器（不會自動執行 migration）：
 
 ```powershell
-.\start.ps1
+& "$env:LOCALAPPDATA\SWPdm\releases\DEV-017-20261204\Start-DEV017.cmd"
 ```
 
-Linux／macOS 環境可執行：
+這是已安裝成品的入口，不是從原始碼建置的指令。舊 Windows 開發啟動器已移除，避免誤啟 Debug API 與 Vite dev。詳見[本機發布與回復紀錄](ai-doc/reports/local-selective-workflow-2026-12-04.md)。
+
+Linux／macOS 的既有開發腳本可執行：
 
 ```bash
 ./start.sh
 ```
 
-此腳本將自動：
+僅上述 Linux／macOS 腳本會：
 1. 更新/套用最新的 Entity Framework Core 資料庫遷移 (Migration)。
 2. 啟動 `SWPdm.Api` 服務。
 

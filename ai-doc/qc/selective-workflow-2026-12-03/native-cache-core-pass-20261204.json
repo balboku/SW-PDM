@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "nativeCad": true,
+  "fullSolidWorksRebuild": true,
+  "ancestorCount": 2,
+  "fileCount": 3,
+  "createdVersions": 3,
+  "historyUnchanged": true,
+  "originalFilesUnchanged": true,
+  "newVersionLinksVerified": true,
+  "currentPointersAndLocksVerified": true,
+  "retryIdempotent": true,
+  "roundTripPackageVerified": true,
+  "versionChain": [
+    {
+      "fileName": "source__DEV017-C.sldasm",
+      "versionId": 6,
+      "versionNo": 2
+    },
+    {
+      "fileName": "source__DEV017-B.sldasm",
+      "versionId": 5,
+      "versionNo": 2
+    },
+    {
+      "fileName": "source__DEV017-A.sldprt",
+      "versionId": 4,
+      "versionNo": 2
+    }
+  ],
+  "separatePhysicalWorkstation": false
+}

@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "nativeDocumentManager": true,
+  "conflictRejected": true,
+  "noFullSolidWorksStartedByTest": true,
+  "sourceAndCopyUnchanged": true,
+  "raw": {
+    "old": [
+      "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_b28567c1e0bc4dc0a6005ff6f79fd703\\r1\\DEV017-A.SLDPRT",
+      "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_b28567c1e0bc4dc0a6005ff6f79fd703\\r1\\DEV017-A.SLDPRT"
+    ],
+    "updated": [
+      "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_b28567c1e0bc4dc0a6005ff6f79fd703\\r1\\DEV017-A.SLDPRT",
+      "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_b28567c1e0bc4dc0a6005ff6f79fd703\\r2\\v__DEV017-A.SLDPRT"
+    ],
+    "external": [
+      "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_b28567c1e0bc4dc0a6005ff6f79fd703\\r2\\v__DEV017-A.SLDPRT"
+    ],
+    "configurations": [
+      {
+        "name": "Default",
+        "replacedNames": [
+          "DEV017-A-1@\u7D44\u5408\u4EF61"
+        ],
+        "replacedConfigurations": [
+          "Default"
+        ],
+        "replacedPaths": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_b28567c1e0bc4dc0a6005ff6f79fd703\\r1\\DEV017-A.SLDPRT"
+        ],
+        "components": [
+          {
+            "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_dev017_native_34b9bc567cba4dc286e17501ffb9285c\\cad\\DEV017-A.SLDPRT",
+            "name": "DEV017-A-1@\u7D44\u5408\u4EF61",
+            "configuration": "Default"
+          }
+        ]
+      }
+    ]
+  }
+}

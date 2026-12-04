@@ -1,0 +1,10 @@
+{
+  "passed": false,
+  "code": "InvalidOperationException",
+  "detail": "\u539F\u751F\u9694\u96E2\u9A57\u8B49\u672A\u901A\u904E\uFF0C\u9700\u6AA2\u67E5\u53D7\u63A7\u6A23\u672C\u8207\u9A57\u8B49\u5668\u3002",
+  "fixtureStage": "NotStarted",
+  "isolatedFailureRestored": null,
+  "nativeReferenceEvidence": null,
+  "diagnostic": "System.InvalidOperationException: Native geometry verification failed.\r\n ---\u003E System.InvalidOperationException: Fixture extrusion missing.\r\n   at NativeGeometryEdit.\u003C\u003Ec.\u003CDoubleExtrusion\u003Eb__1_0(IModelDoc2 model) in C:\\Users\\user\\.codex\\worktrees\\checkout-reused-contract-20261022\\SW-PDM\\tests\\SWPdm.NativeWorkflowVerifier\\NativeGeometryEdit.cs:line 18\r\n   at NativeGeometryEdit.\u003C\u003Ec__DisplayClass4_0\u00601.\u003CInPrivateSession\u003Eb__0() in C:\\Users\\user\\.codex\\worktrees\\checkout-reused-contract-20261022\\SW-PDM\\tests\\SWPdm.NativeWorkflowVerifier\\NativeGeometryEdit.cs:line 81\r\n   --- End of inner exception stack trace ---\r\n   at NativeGeometryEdit.InPrivateSession[T](String file, Func\u00602 action) in C:\\Users\\user\\.codex\\worktrees\\checkout-reused-contract-20261022\\SW-PDM\\tests\\SWPdm.NativeWorkflowVerifier\\NativeGeometryEdit.cs:line 99\r\n   at NativeGeometryEdit.DoubleExtrusion(String file) in C:\\Users\\user\\.codex\\worktrees\\checkout-reused-contract-20261022\\SW-PDM\\tests\\SWPdm.NativeWorkflowVerifier\\NativeGeometryEdit.cs:line 10\r\n   at Program.\u003CMain\u003E$(String[] args) in C:\\Users\\user\\.codex\\worktrees\\checkout-reused-contract-20261022\\SW-PDM\\tests\\SWPdm.NativeWorkflowVerifier\\Program.cs:line 116\r\n   at Program.\u003CMain\u003E$(String[] args) in C:\\Users\\user\\.codex\\worktrees\\checkout-reused-contract-20261022\\SW-PDM\\tests\\SWPdm.NativeWorkflowVerifier\\Program.cs:line 193\r\n   at Program.\u003CMain\u003E$(String[] args) in C:\\Users\\user\\.codex\\worktrees\\checkout-reused-contract-20261022\\SW-PDM\\tests\\SWPdm.NativeWorkflowVerifier\\Program.cs:line 193",
+  "nativeCad": true
+}

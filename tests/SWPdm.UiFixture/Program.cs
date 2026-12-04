@@ -22,7 +22,9 @@ builder.Services.AddScoped<CancelCheckoutService>();
 builder.Services.AddScoped<CheckoutBatchService>();
 builder.Services.AddScoped<CadPackageService>();
 builder.Services.AddScoped<VaultQueryService>();
-builder.Services.AddSingleton<ICadPackageSessionFactory, CadPackageSessionFactory>();
+builder.Services.AddWorkflowServices();
+builder.Services.AddSingleton<ICadPackageSessionFactory, UiWorkflowCad>();
+builder.Services.AddSingleton<IEngineeringValidator, UiWorkflowEngineering>();
 builder.Services.AddScoped<PdmIngestionService>();
 builder.Services.Configure<LocalStorageOptions>(_ => { });
 builder.Services.AddSingleton<ICadIngestionSessionFactory, UiCadParser>();
@@ -116,7 +118,7 @@ app.MapGet("/api/config/status", () => Results.Ok(new { isDatabaseConfigured = t
 app.MapGet("/api/database/status", () => Results.Ok(new { isConfigured = true, canConnect = true }));
 app.MapDocumentEndpoints();
 app.MapIngestEndpoints();
-app.MapGet("/health", () => Results.Ok(new { fixture = true, scenario, noopUploadPath }));
+app.MapGet("/health", () => Results.Ok(new { fixture = true, scenario, noopUploadPath, syntheticWorkflow = true }));
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PdmDbContext>();
@@ -181,6 +183,7 @@ using (var scope = app.Services.CreateScope())
     restored.Items.Add(new() { DocumentId = 60, VersionId = 60, LockTime = oldLock.AddDays(-1), RestoredAt = oldLock }); db.Add(restored);
     db.SaveChanges();
 }
+using (var scope = app.Services.CreateScope()) WorkflowFixture.Seed(scope.ServiceProvider.GetRequiredService<PdmDbContext>(), fixtureFolder);
 app.Lifetime.ApplicationStopped.Register(() => { connection.Dispose(); Directory.Delete(fixtureFolder, true); });
 app.Run();
 
@@ -200,10 +203,17 @@ public sealed class FixtureModelCustomizer(ModelCustomizerDependencies dependenc
 public sealed class UiCadParser : ICadIngestionSessionFactory, ICadIngestionSession
 {
     public ICadIngestionSession Open() => this;
-    public SolidWorksParseResult Parse(string filePath, IEnumerable<string>? additionalSearchPaths = null) => new(
+    public SolidWorksParseResult Parse(string filePath, IEnumerable<string>? additionalSearchPaths = null) {
+        if (File.ReadAllText(filePath).TrimStart().StartsWith("{")) {
+            var file = System.Text.Json.JsonSerializer.Deserialize<UiWorkflowFile>(File.ReadAllText(filePath))!;
+            return new(filePath, file.Kind, new Dictionary<string, SolidWorksCustomProperty> { ["PartNumber"] = new("PartNumber", file.PartNumber, "Text") },
+                new Dictionary<string, IReadOnlyDictionary<string, SolidWorksCustomProperty>>(), [], null);
+        }
+        return new(
         filePath, SolidWorksDocumentKind.Part,
         new Dictionary<string, SolidWorksCustomProperty> {
             ["PartNumber"] = new("PartNumber", "P-058", "Text"), ["Revision"] = new("Revision", "A", "Text") },
         new Dictionary<string, IReadOnlyDictionary<string, SolidWorksCustomProperty>>(), Array.Empty<string>(), null);
+    }
     public void Dispose() { }
 }

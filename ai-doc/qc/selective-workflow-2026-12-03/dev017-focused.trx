@@ -1,0 +1,164 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="82c74d7c-4d76-439e-b877-c9904e7ad435" name="user@NB-RD 2026-12-03 17:59:50" runUser="NB-RD\user" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-03T17:59:50.6226741+08:00" queuing="2026-12-03T17:59:50.6226747+08:00" start="2026-12-03T17:59:43.2038384+08:00" finish="2026-12-03T17:59:56.4179564+08:00" />
+  <TestSettings name="default" id="00cafcdb-dffe-43c3-b63d-e28e22e491fa">
+    <Deployment runDeploymentRoot="user_NB-RD_2026-12-03_17_59_50" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="8ea82331-aeea-48f7-b4bf-2bde8b38873f" testId="f71b8e5c-871d-7dc3-5c3f-93adec893992" testName="SWPdm.ContractTests.PackageTests.WorkflowPreviewDownloadIdenticalAndNativeSourceChangesBlock" computerName="NB-RD" duration="00:00:00.2957157" startTime="2026-12-03T17:59:56.0495611+08:00" endTime="2026-12-03T17:59:56.0495619+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8ea82331-aeea-48f7-b4bf-2bde8b38873f" />
+    <UnitTestResult executionId="3b45d3b3-bfea-4c1f-adc0-b71fa23490d7" testId="ed2639dd-3abb-c689-300e-5a09e265376e" testName="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;duplicate&quot;)" computerName="NB-RD" duration="00:00:00.4475248" startTime="2026-12-03T17:59:50.9907687+08:00" endTime="2026-12-03T17:59:50.9907691+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3b45d3b3-bfea-4c1f-adc0-b71fa23490d7" />
+    <UnitTestResult executionId="036b88c5-9cfc-43dd-b426-00f7fc358703" testId="45b7abac-e5c4-bcbe-15c3-6257c95413e3" testName="SWPdm.ContractTests.PackageTests.WorkflowLateParserFailureRollsBackEntireSetAndOnlyNewFiles" computerName="NB-RD" duration="00:00:00.4700627" startTime="2026-12-03T17:59:54.8726379+08:00" endTime="2026-12-03T17:59:54.8726384+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="036b88c5-9cfc-43dd-b426-00f7fc358703" />
+    <UnitTestResult executionId="e1bec33a-3d45-48a7-b086-38d4479acb28" testId="50b8574f-2bfe-9de4-fd7b-3e9a84b4b2c3" testName="SWPdm.ContractTests.PackageTests.WorkflowChangedLockAfterSelectiveBatchIsNotRestored" computerName="NB-RD" duration="00:00:00.4061491" startTime="2026-12-03T17:59:54.4016884+08:00" endTime="2026-12-03T17:59:54.4016892+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e1bec33a-3d45-48a7-b086-38d4479acb28" />
+    <UnitTestResult executionId="7259e620-b06d-43eb-8e67-a8279169b64c" testId="20abfe83-f660-8458-f4f7-f178dc02f916" testName="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;lifecycle&quot;)" computerName="NB-RD" duration="00:00:00.3640250" startTime="2026-12-03T17:59:53.2582273+08:00" endTime="2026-12-03T17:59:53.2582277+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7259e620-b06d-43eb-8e67-a8279169b64c" />
+    <UnitTestResult executionId="f3cc5256-a250-4a0a-814b-4e531429e05f" testId="631ebd09-c327-850d-2b71-d7ada8821b94" testName="SWPdm.ContractTests.PackageTests.WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels" computerName="NB-RD" duration="00:00:00.3582324" startTime="2026-12-03T17:59:55.2548179+08:00" endTime="2026-12-03T17:59:55.2548186+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f3cc5256-a250-4a0a-814b-4e531429e05f">
+      <Output>
+        <ErrorInfo>
+          <Message>{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"工作尚未完成","status":409,"detail":"請保留本機修改檔，重新檢查後重試；若仍失敗請聯絡維護人員。","code":"WORKFLOW_FAILED"}</Message>
+          <StackTrace>   at SWPdm.ContractTests.PackageTests.WorkflowApply(ContractHost h, String token, JsonElement review) in C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs:line 182&#xD;
+   at SWPdm.ContractTests.PackageTests.WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels() in C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs:line 61&#xD;
+   at SWPdm.ContractTests.PackageTests.WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels() in C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs:line 64&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="05dd421d-49eb-4268-a38f-b509ee29db50" testId="4d64e418-6e46-dc32-66d2-4f12d3caef53" testName="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;time&quot;)" computerName="NB-RD" duration="00:00:00.3103959" startTime="2026-12-03T17:59:53.5700158+08:00" endTime="2026-12-03T17:59:53.5700163+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="05dd421d-49eb-4268-a38f-b509ee29db50" />
+    <UnitTestResult executionId="336c759f-db11-4f73-a6ba-62ed92781555" testId="5984fa88-526f-7cf1-ecd7-3e9a318ef17b" testName="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;missing&quot;)" computerName="NB-RD" duration="00:00:00.4020248" startTime="2026-12-03T17:59:51.8071039+08:00" endTime="2026-12-03T17:59:51.8071043+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="336c759f-db11-4f73-a6ba-62ed92781555" />
+    <UnitTestResult executionId="5d04c468-0c17-414c-85c1-25bb4cfd562a" testId="f37320a1-67ec-d178-5ba3-2feed8c9989b" testName="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;version&quot;)" computerName="NB-RD" duration="00:00:00.3784441" startTime="2026-12-03T17:59:52.5404695+08:00" endTime="2026-12-03T17:59:52.5404703+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5d04c468-0c17-414c-85c1-25bb4cfd562a" />
+    <UnitTestResult executionId="4dddadcd-afb9-44fe-b40f-483cb0121ca9" testId="d0b7c1cf-b239-13f0-1621-62317c6db736" testName="SWPdm.ContractTests.PackageTests.WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate" computerName="NB-RD" duration="00:00:00.5040893" startTime="2026-12-03T17:59:55.7542118+08:00" endTime="2026-12-03T17:59:55.7542122+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4dddadcd-afb9-44fe-b40f-483cb0121ca9">
+      <Output>
+        <ErrorInfo>
+          <Message>{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"工作尚未完成","status":409,"detail":"請保留本機修改檔，重新檢查後重試；若仍失敗請聯絡維護人員。","code":"WORKFLOW_FAILED"}</Message>
+          <StackTrace>   at SWPdm.ContractTests.PackageTests.WorkflowApply(ContractHost h, String token, JsonElement review) in C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs:line 182&#xD;
+   at SWPdm.ContractTests.PackageTests.WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate() in C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs:line 120&#xD;
+   at SWPdm.ContractTests.PackageTests.WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate() in C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs:line 131&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="12c51fa2-3d2f-4980-b74f-d95be5fc419a" testId="4f4094cc-e0d6-664e-5f21-351594ac749d" testName="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;tampered&quot;)" computerName="NB-RD" duration="00:00:00.3516854" startTime="2026-12-03T17:59:52.1594645+08:00" endTime="2026-12-03T17:59:52.1594650+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="12c51fa2-3d2f-4980-b74f-d95be5fc419a" />
+    <UnitTestResult executionId="a56e587a-be25-4b74-ac3a-25a894a8b1b1" testId="7db73d85-e1b1-a505-03af-f0b93c876e85" testName="SWPdm.ContractTests.PackageTests.WorkflowImpactFindsCurrentParentUsingOldChildAndSeparatesHistory" computerName="NB-RD" duration="00:00:00.2376077" startTime="2026-12-03T17:59:56.2877518+08:00" endTime="2026-12-03T17:59:56.2877526+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a56e587a-be25-4b74-ac3a-25a894a8b1b1" />
+    <UnitTestResult executionId="920b8936-f112-4ed2-8907-8a071bc0d128" testId="9a957e07-4a05-5c44-fcbb-f71e03eb1ff2" testName="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;engineering&quot;)" computerName="NB-RD" duration="00:00:00.4232887" startTime="2026-12-03T17:59:53.9947079+08:00" endTime="2026-12-03T17:59:53.9947086+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="920b8936-f112-4ed2-8907-8a071bc0d128" />
+    <UnitTestResult executionId="a6c76d11-9f4a-45ee-a26f-196e27ff02bf" testId="3f475993-1fbb-6ade-8fff-746f6b3f4702" testName="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;unauthorized&quot;)" computerName="NB-RD" duration="00:00:00.4130592" startTime="2026-12-03T17:59:51.4044527+08:00" endTime="2026-12-03T17:59:51.4044534+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a6c76d11-9f4a-45ee-a26f-196e27ff02bf" />
+    <UnitTestResult executionId="a7133f81-c53d-4e42-8231-189c4fd45a55" testId="f1db4ba7-a5a4-95c5-a10e-f81c2ec13a58" testName="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;owner&quot;)" computerName="NB-RD" duration="00:00:00.3524505" startTime="2026-12-03T17:59:52.8935283+08:00" endTime="2026-12-03T17:59:52.8935286+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a7133f81-c53d-4e42-8231-189c4fd45a55" />
+    <UnitTestResult executionId="73a0ca73-af70-478f-af47-42f50178f0a4" testId="99c8afd8-f5e3-ecf9-1943-f26804e97bb4" testName="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;traversal&quot;)" computerName="NB-RD" duration="00:00:04.9851795" startTime="2026-12-03T17:59:50.5428594+08:00" endTime="2026-12-03T17:59:50.5428882+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="73a0ca73-af70-478f-af47-42f50178f0a4" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;traversal&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="99c8afd8-f5e3-ecf9-1943-f26804e97bb4">
+      <Execution id="73a0ca73-af70-478f-af47-42f50178f0a4" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;unauthorized&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="3f475993-1fbb-6ade-8fff-746f6b3f4702">
+      <Execution id="a6c76d11-9f4a-45ee-a26f-196e27ff02bf" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;version&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="f37320a1-67ec-d178-5ba3-2feed8c9989b">
+      <Execution id="5d04c468-0c17-414c-85c1-25bb4cfd562a" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;duplicate&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="ed2639dd-3abb-c689-300e-5a09e265376e">
+      <Execution id="3b45d3b3-bfea-4c1f-adc0-b71fa23490d7" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;tampered&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="4f4094cc-e0d6-664e-5f21-351594ac749d">
+      <Execution id="12c51fa2-3d2f-4980-b74f-d95be5fc419a" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite(fault: &quot;missing&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="5984fa88-526f-7cf1-ecd7-3e9a318ef17b">
+      <Execution id="336c759f-db11-4f73-a6ba-62ed92781555" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowUnselectedChangesMissingOrUntrustedZipNeverWrite" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowLateParserFailureRollsBackEntireSetAndOnlyNewFiles" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="45b7abac-e5c4-bcbe-15c3-6257c95413e3">
+      <Execution id="036b88c5-9cfc-43dd-b426-00f7fc358703" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowLateParserFailureRollsBackEntireSetAndOnlyNewFiles" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;owner&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="f1db4ba7-a5a4-95c5-a10e-f81c2ec13a58">
+      <Execution id="a7133f81-c53d-4e42-8231-189c4fd45a55" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowChangedLockAfterSelectiveBatchIsNotRestored" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="50b8574f-2bfe-9de4-fd7b-3e9a84b4b2c3">
+      <Execution id="e1bec33a-3d45-48a7-b086-38d4479acb28" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowChangedLockAfterSelectiveBatchIsNotRestored" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;time&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="4d64e418-6e46-dc32-66d2-4f12d3caef53">
+      <Execution id="05dd421d-49eb-4268-a38f-b509ee29db50" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="d0b7c1cf-b239-13f0-1621-62317c6db736">
+      <Execution id="4dddadcd-afb9-44fe-b40f-483cb0121ca9" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;lifecycle&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="20abfe83-f660-8458-f4f7-f178dc02f916">
+      <Execution id="7259e620-b06d-43eb-8e67-a8279169b64c" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowPreviewDownloadIdenticalAndNativeSourceChangesBlock" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="f71b8e5c-871d-7dc3-5c3f-93adec893992">
+      <Execution id="8ea82331-aeea-48f7-b4bf-2bde8b38873f" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowPreviewDownloadIdenticalAndNativeSourceChangesBlock" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="631ebd09-c327-850d-2b71-d7ada8821b94">
+      <Execution id="f3cc5256-a250-4a0a-814b-4e531429e05f" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowImpactFindsCurrentParentUsingOldChildAndSeparatesHistory" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="7db73d85-e1b1-a505-03af-f0b93c876e85">
+      <Execution id="a56e587a-be25-4b74-ac3a-25a894a8b1b1" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowImpactFindsCurrentParentUsingOldChildAndSeparatesHistory" />
+    </UnitTest>
+    <UnitTest name="SWPdm.ContractTests.PackageTests.WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory(fault: &quot;engineering&quot;)" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="9a957e07-4a05-5c44-fcbb-f71e03eb1ff2">
+      <Execution id="920b8936-f112-4ed2-8907-8a071bc0d128" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="SWPdm.ContractTests.PackageTests" name="WorkflowPreviewToApplyRacesAndEngineeringFailuresKeepHistory" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="f71b8e5c-871d-7dc3-5c3f-93adec893992" executionId="8ea82331-aeea-48f7-b4bf-2bde8b38873f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ed2639dd-3abb-c689-300e-5a09e265376e" executionId="3b45d3b3-bfea-4c1f-adc0-b71fa23490d7" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="45b7abac-e5c4-bcbe-15c3-6257c95413e3" executionId="036b88c5-9cfc-43dd-b426-00f7fc358703" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="50b8574f-2bfe-9de4-fd7b-3e9a84b4b2c3" executionId="e1bec33a-3d45-48a7-b086-38d4479acb28" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="20abfe83-f660-8458-f4f7-f178dc02f916" executionId="7259e620-b06d-43eb-8e67-a8279169b64c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="631ebd09-c327-850d-2b71-d7ada8821b94" executionId="f3cc5256-a250-4a0a-814b-4e531429e05f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4d64e418-6e46-dc32-66d2-4f12d3caef53" executionId="05dd421d-49eb-4268-a38f-b509ee29db50" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5984fa88-526f-7cf1-ecd7-3e9a318ef17b" executionId="336c759f-db11-4f73-a6ba-62ed92781555" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f37320a1-67ec-d178-5ba3-2feed8c9989b" executionId="5d04c468-0c17-414c-85c1-25bb4cfd562a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d0b7c1cf-b239-13f0-1621-62317c6db736" executionId="4dddadcd-afb9-44fe-b40f-483cb0121ca9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4f4094cc-e0d6-664e-5f21-351594ac749d" executionId="12c51fa2-3d2f-4980-b74f-d95be5fc419a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7db73d85-e1b1-a505-03af-f0b93c876e85" executionId="a56e587a-be25-4b74-ac3a-25a894a8b1b1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9a957e07-4a05-5c44-fcbb-f71e03eb1ff2" executionId="920b8936-f112-4ed2-8907-8a071bc0d128" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3f475993-1fbb-6ade-8fff-746f6b3f4702" executionId="a6c76d11-9f4a-45ee-a26f-196e27ff02bf" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f1db4ba7-a5a4-95c5-a10e-f81c2ec13a58" executionId="a7133f81-c53d-4e42-8231-189c4fd45a55" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="99c8afd8-f5e3-ecf9-1943-f26804e97bb4" executionId="73a0ca73-af70-478f-af47-42f50178f0a4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="不在清單中的結果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有載入的結果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="16" executed="16" passed="14" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.26)&#xD;
+[xUnit.net 00:00:00.46]   Discovering: SWPdm.ContractTests&#xD;
+[xUnit.net 00:00:00.70]   Discovered:  SWPdm.ContractTests&#xD;
+[xUnit.net 00:00:00.73]   Starting:    SWPdm.ContractTests&#xD;
+[xUnit.net 00:00:10.56]       {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"工作尚未完成","status":409,"detail":"請保留本機修改檔，重新檢查後重試；若仍失敗請聯絡維護人員。","code":"WORKFLOW_FAILED"}&#xD;
+[xUnit.net 00:00:10.56]       Stack Trace:&#xD;
+[xUnit.net 00:00:10.56]         C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs(182,0): at SWPdm.ContractTests.PackageTests.WorkflowApply(ContractHost h, String token, JsonElement review)&#xD;
+[xUnit.net 00:00:10.56]         C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs(61,0): at SWPdm.ContractTests.PackageTests.WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels()&#xD;
+[xUnit.net 00:00:10.56]         C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs(64,0): at SWPdm.ContractTests.PackageTests.WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels()&#xD;
+[xUnit.net 00:00:10.56]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:11.06]       {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"工作尚未完成","status":409,"detail":"請保留本機修改檔，重新檢查後重試；若仍失敗請聯絡維護人員。","code":"WORKFLOW_FAILED"}&#xD;
+[xUnit.net 00:00:11.06]       Stack Trace:&#xD;
+[xUnit.net 00:00:11.06]         C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs(182,0): at SWPdm.ContractTests.PackageTests.WorkflowApply(ContractHost h, String token, JsonElement review)&#xD;
+[xUnit.net 00:00:11.06]         C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs(120,0): at SWPdm.ContractTests.PackageTests.WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate()&#xD;
+[xUnit.net 00:00:11.06]         C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\WorkflowTests.cs(131,0): at SWPdm.ContractTests.PackageTests.WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate()&#xD;
+[xUnit.net 00:00:11.06]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:11.61]   Finished:    SWPdm.ContractTests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="NB-RD" outcome="Error" timestamp="2026-12-03T17:59:55.2505552+08:00">
+        <Text>[xUnit.net 00:00:10.56]     SWPdm.ContractTests.PackageTests.WorkflowDrawingOnlyLocksDrawingAndDoesNotVersionModels [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="NB-RD" outcome="Error" timestamp="2026-12-03T17:59:55.7539916+08:00">
+        <Text>[xUnit.net 00:00:11.06]     SWPdm.ContractTests.PackageTests.WorkflowThreeLevelsRollUpAtomicallyAndRetryDoesNotDuplicate [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

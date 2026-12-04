@@ -185,6 +185,7 @@ internal sealed class ContractHost : IAsyncDisposable
     public DateTimeOffset UpdatedAt { get; } = new(2026, 10, 21, 0, 0, 0, TimeSpan.Zero);
     public FakeParser Parser { get; } = new();
     public FakePackageCad PackageCad { get; } = new();
+    public FakeEngineeringValidator Engineering { get; } = new();
     public HttpClient Client { get; private set; } = null!;
     private WebApplication app = null!;
     private SqliteConnection? sqlite;
@@ -225,6 +226,8 @@ internal sealed class ContractHost : IAsyncDisposable
         builder.Services.AddScoped<CheckoutBatchService>();
         builder.Services.AddScoped<CadPackageService>();
         builder.Services.AddScoped<VaultQueryService>();
+        builder.Services.AddWorkflowServices();
+        builder.Services.AddSingleton<IEngineeringValidator>(host.Engineering);
         builder.Services.AddSingleton<ICadPackageSessionFactory>(host.PackageCad);
         builder.Services.Configure<LocalStorageOptions>(_ => { });
         builder.Services.Configure<SolidWorksDocumentManagerOptions>(_ => { });

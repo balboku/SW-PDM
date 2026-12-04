@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "nativeCad": true,
+  "fullSolidWorksRebuild": true,
+  "ancestorCount": 2,
+  "fileCount": 3,
+  "createdVersions": 3,
+  "historyUnchanged": true,
+  "originalFilesUnchanged": true,
+  "newVersionLinksVerified": true,
+  "currentPointersAndLocksVerified": true,
+  "retryIdempotent": true,
+  "roundTripPackageVerified": true,
+  "geometryEdit": {
+    "beforeDepthMetres": 0.01,
+    "afterDepthMetres": 0.02,
+    "beforeVolumeCubicMetres": 1.0000000000000002E-06,
+    "afterVolumeCubicMetres": 2.0000000000000003E-06
+  },
+  "persistedVolumeCubicMetres": 2.0000000000000003E-06,
+  "versionChain": [
+    {
+      "fileName": "source__DEV017-C.sldasm",
+      "versionId": 6,
+      "versionNo": 2
+    },
+    {
+      "fileName": "source__DEV017-B.sldasm",
+      "versionId": 5,
+      "versionNo": 2
+    },
+    {
+      "fileName": "source__DEV017-A.sldprt",
+      "versionId": 4,
+      "versionNo": 2
+    }
+  ],
+  "separatePhysicalWorkstation": false
+}

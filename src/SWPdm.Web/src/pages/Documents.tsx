@@ -6,6 +6,7 @@ import { isVaultPage, changedOverrides } from '../lib/vault-model';
 import { DocumentIntegrityPanel } from '../components/DocumentIntegrityPanel';
 import { BomTreeView } from '../components/BomTreeView';
 import { CheckOutModal } from '../components/CheckOutModal';
+import { WorkflowModal } from '../components/WorkflowModal';
 import { CheckInModal } from '../components/CheckInModal';
 import { CancelCheckoutModal } from '../components/CancelCheckoutModal';
 import { Modal, Drawer } from '../components/ui';
@@ -371,6 +372,7 @@ export default function Documents() {
   const [integrityData, setIntegrityData] = useState<any>(null);
   const detailRequestId = useRef(0);
   const [isCheckOutModalOpen, setIsCheckOutModalOpen] = useState(false);
+  const [isWorkflowOpen, setIsWorkflowOpen] = useState(false);
   const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
   const [isUndoModalOpen, setIsUndoModalOpen] = useState(false);
   const [cancelActor, setCancelActor] = useState<string | undefined>();
@@ -973,6 +975,10 @@ export default function Documents() {
               <DocumentIntegrityPanel data={integrityData} />
 
               {/* Checkout Controls */}
+              <button disabled={detailLoading || detailError || !selectedDoc.currentVersionId} onClick={() => setIsWorkflowOpen(true)}
+                className="mt-4 w-full rounded border border-[#D4AF37] px-3 py-3 text-sm font-semibold text-[#D4AF37]">
+                工作套件：選擇修改範圍
+              </button>
               <div className="mt-4 flex flex-wrap gap-2">
                 {!selectedDoc.checkedOutBy ? (
                   <button 
@@ -980,7 +986,7 @@ export default function Documents() {
                     disabled={detailLoading || detailError}
                     className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs font-medium flex items-center justify-center gap-2 transition-colors"
                   >
-                    <LogOut size={14} /> 出庫 (Check-out)
+                    <LogOut size={14} /> 整套關聯出庫（傳統）
                   </button>
                 ) : (
                   <>
@@ -1178,6 +1184,8 @@ export default function Documents() {
           setIsCheckOutModalOpen(false);
         }}
       />
+      {selectedDoc?.currentVersionId && <WorkflowModal isOpen={isWorkflowOpen} documentId={selectedDoc.documentId} versionId={selectedDoc.currentVersionId}
+        onClose={() => { setIsWorkflowOpen(false); void fetchDocuments(query); void handleSelectDocument(selectedDoc); }} />}
       <CheckInModal 
         isOpen={isCheckInModalOpen}
         onClose={() => setIsCheckInModalOpen(false)}

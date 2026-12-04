@@ -1,0 +1,198 @@
+{
+  "diagnosticOnly": true,
+  "workspace": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e",
+  "suppliedSourcesUnchanged": true,
+  "observations": [
+    {
+      "stage": "DM-generation-1",
+      "file": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-B.SLDASM",
+      "raw": {
+        "old": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_dev017_native_34b9bc567cba4dc286e17501ffb9285c\\cad\\DEV017-A.SLDPRT"
+        ],
+        "updated": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT"
+        ],
+        "external": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT"
+        ],
+        "configurations": [
+          {
+            "name": "Default",
+            "replacedNames": [],
+            "replacedConfigurations": [],
+            "replacedPaths": [],
+            "components": [
+              {
+                "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_dev017_native_34b9bc567cba4dc286e17501ffb9285c\\cad\\DEV017-A.SLDPRT",
+                "name": "DEV017-A-1@\u7D44\u5408\u4EF61",
+                "configuration": "Default"
+              }
+            ]
+          }
+        ]
+      },
+      "effective": {
+        "kind": 2,
+        "configurations": [
+          "Default"
+        ],
+        "references": [
+          {
+            "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT",
+            "purpose": 0,
+            "isVirtual": false,
+            "isSuppressed": false,
+            "parentConfiguration": "Default",
+            "childConfiguration": "Default",
+            "occurrenceName": "DEV017-A-1@\u7D44\u5408\u4EF61",
+            "nativeStatus": "Unknown",
+            "evidenceSource": "Package:GetComponents\u002BGetChangedReferences\u002BGetReplacedComponents",
+            "isBom": true,
+            "canIngest": true
+          }
+        ],
+        "referenceAliases": {
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_dev017_native_34b9bc567cba4dc286e17501ffb9285c\\cad\\DEV017-A.SLDPRT": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT",
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT"
+        }
+      }
+    },
+    {
+      "stage": "DM-generation-2",
+      "file": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-B.SLDASM",
+      "raw": {
+        "old": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_dev017_native_34b9bc567cba4dc286e17501ffb9285c\\cad\\DEV017-A.SLDPRT",
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT"
+        ],
+        "updated": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT",
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT"
+        ],
+        "external": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT"
+        ],
+        "configurations": [
+          {
+            "name": "Default",
+            "replacedNames": [],
+            "replacedConfigurations": [],
+            "replacedPaths": [],
+            "components": [
+              {
+                "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_dev017_native_34b9bc567cba4dc286e17501ffb9285c\\cad\\DEV017-A.SLDPRT",
+                "name": "DEV017-A-1@\u7D44\u5408\u4EF61",
+                "configuration": "Default"
+              }
+            ]
+          }
+        ]
+      },
+      "effective": {
+        "kind": 2,
+        "configurations": [
+          "Default"
+        ],
+        "references": [
+          {
+            "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+            "purpose": 0,
+            "isVirtual": false,
+            "isSuppressed": false,
+            "parentConfiguration": "Default",
+            "childConfiguration": "Default",
+            "occurrenceName": "DEV017-A-1@\u7D44\u5408\u4EF61",
+            "nativeStatus": "Unknown",
+            "evidenceSource": "Package:GetComponents\u002BGetChangedReferences\u002BGetReplacedComponents",
+            "isBom": true,
+            "canIngest": true
+          }
+        ],
+        "referenceAliases": {
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_dev017_native_34b9bc567cba4dc286e17501ffb9285c\\cad\\DEV017-A.SLDPRT": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r1\\r1__DEV017-A.SLDPRT": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT"
+        }
+      }
+    },
+    {
+      "stage": "SW-before-save",
+      "errors": 0,
+      "warnings": 32,
+      "components": [
+        {
+          "name": "r2__r1__DEV017-A-1",
+          "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+          "loadedPath": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+          "configuration": "Default"
+        }
+      ]
+    },
+    {
+      "stage": "SW-after-save",
+      "rebuilt": true,
+      "saved": true,
+      "errors": 0,
+      "warnings": 0,
+      "components": [
+        {
+          "name": "r2__r1__DEV017-A-1",
+          "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+          "loadedPath": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+          "configuration": "Default"
+        }
+      ]
+    },
+    {
+      "stage": "DM-after-native-save",
+      "file": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-B.SLDASM",
+      "raw": {
+        "old": [],
+        "updated": [],
+        "external": [
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT"
+        ],
+        "configurations": [
+          {
+            "name": "Default",
+            "replacedNames": [],
+            "replacedConfigurations": [],
+            "replacedPaths": [],
+            "components": [
+              {
+                "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+                "name": "r2__r1__DEV017-A-1@r2__r1__DEV017-B",
+                "configuration": "Default"
+              }
+            ]
+          }
+        ]
+      },
+      "effective": {
+        "kind": 2,
+        "configurations": [
+          "Default"
+        ],
+        "references": [
+          {
+            "path": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT",
+            "purpose": 0,
+            "isVirtual": false,
+            "isSuppressed": false,
+            "parentConfiguration": "Default",
+            "childConfiguration": "Default",
+            "occurrenceName": "r2__r1__DEV017-A-1@r2__r1__DEV017-B",
+            "nativeStatus": "Unknown",
+            "evidenceSource": "Package:GetComponents\u002BGetChangedReferences\u002BGetReplacedComponents",
+            "isBom": true,
+            "canIngest": true
+          }
+        ],
+        "referenceAliases": {
+          "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT": "C:\\Users\\user\\AppData\\Local\\Temp\\swpdm_workflow_0a1166d5f17f4b1ca98d8ebffdb7cd9e\\r2\\r2__r1__DEV017-A.SLDPRT"
+        }
+      }
+    }
+  ]
+}

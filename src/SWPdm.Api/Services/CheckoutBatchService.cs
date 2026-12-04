@@ -11,6 +11,32 @@ public sealed record BatchRestoreItem(long DocumentId, long VersionId, DateTimeO
 
 public sealed class CheckoutBatchService(PdmDbContext db, IPdmRepository repository)
 {
+    public async Task<Guid> CheckOutSelectedAsync(long rootDocumentId, string actor,
+        IReadOnlyDictionary<long, long> expectedVersions, CancellationToken ct)
+    {
+        actor = CancelCheckoutService.NormalizeActor(actor);
+        if (expectedVersions.Count == 0) throw new ArgumentException("請至少選擇一份需要修改的圖檔。");
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        long[] ids = expectedVersions.Keys.ToArray();
+        var documents = await db.Documents.AsNoTracking().Where(d => ids.Contains(d.DocumentId)).OrderBy(d => d.DocumentId).ToArrayAsync(ct);
+        if (documents.Length != ids.Length || documents.Any(d => d.CurrentVersionId != expectedVersions[d.DocumentId] ||
+            (d.CheckedOutBy == null) != !d.CheckedOutAt.HasValue ||
+            (d.CheckedOutBy != null && !d.CheckedOutBy.Equals(actor, StringComparison.OrdinalIgnoreCase))))
+            throw new CancelCheckoutConflictException("所選文件的版本／鎖已改變，未取得新鎖；請重建預覽。");
+        var now = MicrosecondNow();
+        var batch = new PdmCheckoutBatch { BatchId = Guid.NewGuid(), RootDocumentId = rootDocumentId, Actor = actor, CreatedAt = now };
+        foreach (var document in documents.Where(d => d.CheckedOutBy == null))
+        {
+            int updated = await db.Documents.Where(d => d.DocumentId == document.DocumentId && d.CurrentVersionId == document.CurrentVersionId &&
+                d.CheckedOutBy == null && d.CheckedOutAt == null).ExecuteUpdateAsync(s => s.SetProperty(d => d.CheckedOutBy, actor)
+                    .SetProperty(d => d.CheckedOutAt, (DateTimeOffset?)now), ct);
+            if (updated != 1) throw new CancelCheckoutConflictException("出庫發生競爭，未保留新鎖；請重新預覽。");
+            batch.Items.Add(new() { DocumentId = document.DocumentId, VersionId = document.CurrentVersionId!.Value, LockTime = now });
+        }
+        db.CheckoutBatches.Add(batch); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        return batch.BatchId;
+    }
+
     public async Task<object> CheckOutAsync(long documentId, string actor, bool includeRelations, CancellationToken ct)
     {
         actor = CancelCheckoutService.NormalizeActor(actor);

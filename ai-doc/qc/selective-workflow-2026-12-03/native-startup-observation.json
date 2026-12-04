@@ -1,0 +1,16 @@
+{
+  "passed": false,
+  "stage": "native_fixture_creation",
+  "code": "SOLIDWORKS_STARTUP_UNRESPONSIVE",
+  "solidWorksProcessStarted": true,
+  "processId": 7328,
+  "processStartedAtTaipei": "2026-12-03T18:31:15+08:00",
+  "mainWindowHandle": 0,
+  "targetableSolidWorksWindows": 0,
+  "assemblyBCreated": false,
+  "isolatedVerifierStopped": true,
+  "onlyItsHiddenSolidWorksProcessStopped": true,
+  "causeDetermined": false,
+  "pdmVersionWritesReached": false,
+  "fullGeometryPassed": false
+}

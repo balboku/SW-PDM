@@ -29,6 +29,8 @@ scratch/db-backups/
 !global.json
 !gen-lang-client-*.json
 gen-lang-client-*.json
+# DEV-017 scrubbed QC evidence only; keep configuration and other JSON ignored.
+!ai-doc/qc/selective-workflow-2026-12-03/*.json
 *.log
 
 # Credentials / Secrets

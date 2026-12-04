@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "code": "InvalidOperationException",
+  "detail": "\u539F\u751F\u9694\u96E2\u9A57\u8B49\u672A\u901A\u904E\uFF0C\u9700\u6AA2\u67E5\u53D7\u63A7\u6A23\u672C\u8207\u9A57\u8B49\u5668\u3002",
+  "nativeCad": true
+}

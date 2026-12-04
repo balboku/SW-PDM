@@ -17,6 +17,7 @@ public static class DocumentEndpoints
 {
     public static void MapDocumentEndpoints(this WebApplication app)
     {
+        app.MapWorkflowEndpoints();
         // Legacy callers keep an array; the Vault opts in to the complete paged contract.
         app.MapGet("/api/documents/search", async (
             string? query, string? documentType, string? status, VaultQueryService vault,

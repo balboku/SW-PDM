@@ -1,0 +1,58 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="4b370137-57ef-473a-a3e1-ef0028b5de6d" name="user@NB-RD 2026-12-04 08:46:56" runUser="NB-RD\user" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-04T08:46:56.3944552+08:00" queuing="2026-12-04T08:46:56.3944558+08:00" start="2026-12-04T08:46:52.2286212+08:00" finish="2026-12-04T08:46:56.4065328+08:00" />
+  <TestSettings name="default" id="992e6067-4adc-4824-b8c4-fe31ac17303e">
+    <Deployment runDeploymentRoot="user_NB-RD_2026-12-04_08_46_56" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="6a83f9d5-0159-4558-9986-695240651bf4" testId="5ac3710b-f458-30de-2699-81a9c4997e6f" testName="EngineeringConfigurationTests.AlreadyActiveDoesNotAttemptRedundantSwitch" computerName="NB-RD" duration="00:00:00.0001459" startTime="2026-12-04T08:46:56.2700718+08:00" endTime="2026-12-04T08:46:56.2700719+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6a83f9d5-0159-4558-9986-695240651bf4" />
+    <UnitTestResult executionId="d1ce5441-55b8-4076-b1bb-40c06d414d28" testId="713c7cf0-96d3-5020-730d-5da660da46ff" testName="EngineeringConfigurationTests.SuccessfulSwitchMustMatchRequestedName" computerName="NB-RD" duration="00:00:00.2209967" startTime="2026-12-04T08:46:56.2646747+08:00" endTime="2026-12-04T08:46:56.2647085+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d1ce5441-55b8-4076-b1bb-40c06d414d28" />
+    <UnitTestResult executionId="c0f0dca5-cbf1-46a7-be7c-7f14b5abae70" testId="0253cc60-1d67-612e-438d-d79b7ce02a96" testName="EngineeringConfigurationTests.MissingNameIsRejected" computerName="NB-RD" duration="00:00:00.0002001" startTime="2026-12-04T08:46:56.2699073+08:00" endTime="2026-12-04T08:46:56.2699074+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c0f0dca5-cbf1-46a7-be7c-7f14b5abae70" />
+    <UnitTestResult executionId="c566e7ee-b557-45cb-980f-19e52b54837f" testId="a8d7fdcb-80f0-66ae-d4c2-ed7a9da8597d" testName="EngineeringConfigurationTests.TrueReturnWithWrongActiveNameIsRejected" computerName="NB-RD" duration="00:00:00.0007917" startTime="2026-12-04T08:46:56.2693198+08:00" endTime="2026-12-04T08:46:56.2693200+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c566e7ee-b557-45cb-980f-19e52b54837f" />
+    <UnitTestResult executionId="3e965bee-57bf-4630-9cb8-713d704d5a26" testId="7d840f21-d461-6cc4-d78c-8e64cde1a9b9" testName="EngineeringConfigurationTests.FailedSwitchIsRejected" computerName="NB-RD" duration="00:00:00.0001764" startTime="2026-12-04T08:46:56.2699856+08:00" endTime="2026-12-04T08:46:56.2699857+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3e965bee-57bf-4630-9cb8-713d704d5a26" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="EngineeringConfigurationTests.MissingNameIsRejected" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="0253cc60-1d67-612e-438d-d79b7ce02a96">
+      <Execution id="c0f0dca5-cbf1-46a7-be7c-7f14b5abae70" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="EngineeringConfigurationTests" name="MissingNameIsRejected" />
+    </UnitTest>
+    <UnitTest name="EngineeringConfigurationTests.TrueReturnWithWrongActiveNameIsRejected" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="a8d7fdcb-80f0-66ae-d4c2-ed7a9da8597d">
+      <Execution id="c566e7ee-b557-45cb-980f-19e52b54837f" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="EngineeringConfigurationTests" name="TrueReturnWithWrongActiveNameIsRejected" />
+    </UnitTest>
+    <UnitTest name="EngineeringConfigurationTests.AlreadyActiveDoesNotAttemptRedundantSwitch" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="5ac3710b-f458-30de-2699-81a9c4997e6f">
+      <Execution id="6a83f9d5-0159-4558-9986-695240651bf4" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="EngineeringConfigurationTests" name="AlreadyActiveDoesNotAttemptRedundantSwitch" />
+    </UnitTest>
+    <UnitTest name="EngineeringConfigurationTests.SuccessfulSwitchMustMatchRequestedName" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="713c7cf0-96d3-5020-730d-5da660da46ff">
+      <Execution id="d1ce5441-55b8-4076-b1bb-40c06d414d28" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="EngineeringConfigurationTests" name="SuccessfulSwitchMustMatchRequestedName" />
+    </UnitTest>
+    <UnitTest name="EngineeringConfigurationTests.FailedSwitchIsRejected" storage="c:\users\user\.codex\worktrees\checkout-reused-contract-20261022\sw-pdm\tests\swpdm.contracttests\bin\release\net8.0\swpdm.contracttests.dll" id="7d840f21-d461-6cc4-d78c-8e64cde1a9b9">
+      <Execution id="3e965bee-57bf-4630-9cb8-713d704d5a26" />
+      <TestMethod codeBase="C:\Users\user\.codex\worktrees\checkout-reused-contract-20261022\SW-PDM\tests\SWPdm.ContractTests\bin\Release\net8.0\SWPdm.ContractTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="EngineeringConfigurationTests" name="FailedSwitchIsRejected" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="5ac3710b-f458-30de-2699-81a9c4997e6f" executionId="6a83f9d5-0159-4558-9986-695240651bf4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="713c7cf0-96d3-5020-730d-5da660da46ff" executionId="d1ce5441-55b8-4076-b1bb-40c06d414d28" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0253cc60-1d67-612e-438d-d79b7ce02a96" executionId="c0f0dca5-cbf1-46a7-be7c-7f14b5abae70" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a8d7fdcb-80f0-66ae-d4c2-ed7a9da8597d" executionId="c566e7ee-b557-45cb-980f-19e52b54837f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7d840f21-d461-6cc4-d78c-8e64cde1a9b9" executionId="3e965bee-57bf-4630-9cb8-713d704d5a26" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="不在清單中的結果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有載入的結果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="5" executed="5" passed="5" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.26)&#xD;
+[xUnit.net 00:00:01.69]   Discovering: SWPdm.ContractTests&#xD;
+[xUnit.net 00:00:01.76]   Discovered:  SWPdm.ContractTests&#xD;
+[xUnit.net 00:00:01.77]   Starting:    SWPdm.ContractTests&#xD;
+[xUnit.net 00:00:02.04]   Finished:    SWPdm.ContractTests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>
