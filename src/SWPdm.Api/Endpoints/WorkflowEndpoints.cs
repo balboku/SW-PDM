@@ -47,7 +47,9 @@ public static class WorkflowEndpoints
     {
         try {
             var ticket = tickets.Get(token); await ticket.Gate.WaitAsync(ct);
-            try { return await action(ticket); } finally { ticket.Gate.Release(); }
+            // Admission can retire a preview between lookup and acquisition. Never
+            // create locks or submit work for an evicted token.
+            try { return await action(tickets.Get(token)); } finally { ticket.Gate.Release(); }
         } catch (Exception error) { return Problem(error); }
     }
     private static IResult Problem(Exception error) => error is NativeReferenceCacheConflictException

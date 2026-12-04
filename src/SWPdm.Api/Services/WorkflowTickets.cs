@@ -39,26 +39,69 @@ public sealed class WorkflowTicket
 public sealed class WorkflowTickets
 {
     private readonly Dictionary<string, WorkflowTicket> tickets = new(StringComparer.Ordinal);
+    // Finished tickets hold metadata for resume/replay, never CAD bytes or an active slot.
+    private readonly Dictionary<string, WorkflowTicket> receipts = new(StringComparer.Ordinal);
+    private const int MaxActive = 8, MaxReceipts = 128;
+    private const long MaxCacheBytes = 256L * 1024 * 1024;
     public const long MaxUploadBytes = 64L * 1024 * 1024;
-    public void Add(WorkflowTicket ticket)
+    public async Task AddAsync(WorkflowTicket ticket, Func<WorkflowTicket, CancellationToken, Task<int>> matchingLocks, CancellationToken ct)
     {
+        WorkflowTicket[] candidates;
         lock (tickets)
         {
             foreach (string key in tickets.Where(p => p.Value.ExpiresAt <= DateTimeOffset.UtcNow).Select(p => p.Key).ToArray()) tickets.Remove(key);
-            while (tickets.Count >= 8 || tickets.Values.Sum(t => t.Zip.LongLength + (t.Review?.Uploads.Values.Sum(b => b.LongLength) ?? 0)) + ticket.Zip.LongLength * 3 > 256L * 1024 * 1024)
+            if (TryAdd(ticket)) return;
+            candidates = tickets.Values.OrderBy(t => t.ExpiresAt).ToArray();
+        }
+        // Cancellation is also possible from Vault/legacy routes. Inspect the actual lock
+        // generation, not just batch items (which exclude pre-existing locks).
+        foreach (var old in candidates)
+        {
+            if (!old.Gate.Wait(0)) continue;
+            try
             {
-                var idle = tickets.Values.Where(t => t.BatchId == null && t.Gate.CurrentCount > 0).OrderBy(t => t.ExpiresAt).FirstOrDefault();
-                if (idle == null) throw Error("WORKFLOW_CAPACITY", "暫存容量已滿，請稍後重建預覽；未取得任何鎖。");
-                tickets.Remove(idle.Token);
+                if (old.CommitUncertain || old.Result != null) continue;
+                if (old.BatchId != null && await matchingLocks(old, ct) != 0) continue;
+                lock (tickets)
+                {
+                    if (TryAdd(ticket)) return; // a concurrent completion already made room
+                    tickets.Remove(old.Token);
+                    if (TryAdd(ticket)) return;
+                }
             }
-            tickets.Add(ticket.Token, ticket);
+            finally { old.Gate.Release(); }
+        }
+        lock (tickets) { if (TryAdd(ticket)) return; }
+        throw Error("WORKFLOW_CAPACITY", "暫存容量已滿，請稍後重建預覽；未取得任何鎖。");
+    }
+    // Caller holds the dictionary lock; slot and byte reservations are atomic.
+    private bool TryAdd(WorkflowTicket ticket)
+    {
+        if (tickets.Count >= MaxActive || tickets.Values.Sum(t => t.Zip.LongLength + (t.Review?.Uploads.Values.Sum(b => b.LongLength) ?? 0))
+            + ticket.Zip.LongLength * 3 > MaxCacheBytes) return false;
+        tickets.Add(ticket.Token, ticket);
+        return true;
+    }
+    internal WorkflowOutcome[] Complete(WorkflowTicket ticket, WorkflowOutcome[] outcomes)
+    {
+        lock (tickets)
+        {
+            ticket.Result = outcomes;
+            ticket.Zip = [];
+            ticket.Review = ticket.Review! with { Uploads = new Dictionary<string, byte[]>() };
+            if (tickets.Remove(ticket.Token))
+            {
+                if (receipts.Count >= MaxReceipts) receipts.Remove(receipts.Values.MinBy(t => t.ExpiresAt)!.Token);
+                receipts.Add(ticket.Token, ticket);
+            }
+            return outcomes;
         }
     }
     public WorkflowTicket Get(string token)
     {
         lock (tickets)
         {
-            if (token.Length != 64 || !tickets.TryGetValue(token, out var ticket) || ticket.ExpiresAt <= DateTimeOffset.UtcNow)
+            if (token.Length != 64 || (!tickets.TryGetValue(token, out var ticket) && !receipts.TryGetValue(token, out ticket)) || ticket.ExpiresAt <= DateTimeOffset.UtcNow)
                 throw Error("WORKFLOW_EXPIRED", "工作基準已過期或服務已重啟，請保留本機檔案並重建預覽；不會自動重新入庫。");
             return ticket;
         }
@@ -68,7 +111,7 @@ public sealed class WorkflowTickets
         lock (tickets)
         {
             long used = tickets.Values.Sum(t => t.Zip.LongLength + (t == ticket ? 0 : t.Review?.Uploads.Values.Sum(b => b.LongLength) ?? 0));
-            if (used + review.Uploads.Values.Sum(b => b.LongLength) > 256L * 1024 * 1024)
+            if (used + review.Uploads.Values.Sum(b => b.LongLength) > MaxCacheBytes)
                 throw Error("WORKFLOW_CAPACITY", "預檢暫存容量不足，請稍後重試；未寫入新版。");
             ticket.Review = review;
         }

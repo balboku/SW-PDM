@@ -43,7 +43,7 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
             }
             ticket.Zip = buffer.ToArray();
         }
-        tickets.Add(ticket);
+        await tickets.AddAsync(ticket, MatchingLockCountAsync, ct);
         return await DescribeAsync(ticket, analysis, ct);
     }
 
@@ -59,16 +59,37 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
                 editable = f.VersionId == docs[f.DocumentId].CurrentVersionId && versions.Single(v => v.VersionId == f.VersionId).LifecycleState == "WIP" }) };
     }
 
-    public async Task<object> ResumeAsync(WorkflowTicket ticket, CancellationToken ct) => new {
-        plan = await DescribeAsync(ticket, await impact.AnalyzeAsync(ticket.RootDocumentId, ct), ct),
-        ticket.Actor, ticket.BatchId, ticket.Selected, ticket.AutoParents, ticket.Result,
-        review = ticket.Review == null ? null : new { ticket.Review.ReviewId, ticket.Review.CanApply,
-            ticket.Review.Files, updateCount = ticket.Review.UpdateDocumentIds.Length },
-        reason = ticket.Review?.Reason
-    };
+    public async Task<object> ResumeAsync(WorkflowTicket ticket, CancellationToken ct)
+    {
+        if (ticket.BatchId != null && ticket.Result == null) await RequireCurrentLocksAsync(ticket, ct);
+        return new {
+            plan = await DescribeAsync(ticket, await impact.AnalyzeAsync(ticket.RootDocumentId, ct), ct),
+            ticket.Actor, ticket.BatchId, ticket.Selected, ticket.AutoParents, ticket.Result,
+            review = ticket.Review == null ? null : new { ticket.Review.ReviewId, ticket.Review.CanApply,
+                ticket.Review.Files, updateCount = ticket.Review.UpdateDocumentIds.Length },
+            reason = ticket.Review?.Reason
+        };
+    }
+
+    private async Task<int> MatchingLockCountAsync(WorkflowTicket ticket, CancellationToken ct)
+    {
+        var ids = ticket.Selected;
+        var current = await db.Documents.AsNoTracking().Where(d => ids.Contains(d.DocumentId))
+            .Select(d => new WorkflowDocument(d.DocumentId, d.CurrentVersionId, d.CheckedOutBy, d.CheckedOutAt)).ToArrayAsync(ct);
+        return current.Count(d => d.Owner != null && d.LockTime.HasValue && ticket.Locks.TryGetValue(d.DocumentId, out var expected) && expected == d);
+    }
+
+    private async Task RequireCurrentLocksAsync(WorkflowTicket ticket, CancellationToken ct)
+    {
+        if (ticket.Selected.Length == 0 || await MatchingLockCountAsync(ticket, ct) != ticket.Selected.Length)
+            throw Error("WORKFLOW_LOCK_CHANGED", "原出庫鎖已解除，或持有人、鎖定時間、版本已變更。請保留修改檔，回圖檔中心確認鎖並重建預覽。");
+    }
+
+    internal WorkflowOutcome[] Complete(WorkflowTicket ticket, WorkflowOutcome[] outcomes) => tickets.Complete(ticket, outcomes);
 
     public async Task<byte[]> DownloadAsync(WorkflowTicket ticket, CancellationToken ct)
     {
+        if (ticket.Result != null) throw Error("WORKFLOW_FINISHED", "此工作已完成，請查看入庫結果；若需下載，請建立新預覽。");
         await ValidateAsync(ticket, false, ct); return ticket.Zip;
     }
 
@@ -81,7 +102,10 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
         if (ticket.BatchId != null)
         {
             if (ticket.Actor == actor && ticket.Selected.SequenceEqual(selected) && ticket.AutoParents.SequenceEqual(automatic))
+            {
+                await RequireCurrentLocksAsync(ticket, ct);
                 return new { ticket.BatchId, acquired = false, message = "沿用本次已取得的鎖，未再次出庫。" };
+            }
             throw Error("WORKFLOW_LOCKED", "已取得本次鎖，請先依批次取消，再建立新的工作預覽。");
         }
         if (ticket.Files.GroupBy(f => f.DocumentId).Any(g => g.Count() > 1))
@@ -93,11 +117,9 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
         var versions = selected.Select(id => files[id].VersionId).ToArray();
         if (await db.DocumentVersions.AnyAsync(v => versions.Contains(v.VersionId) && (v.LifecycleState != "WIP" || v.Document.CurrentVersionId != v.VersionId), ct))
             throw Error("WORKFLOW_NOT_WIP", "只有目前 WIP 版本可在此修改，請重新選版或改走工程修訂流程。");
-        Guid batchId = await checkout.CheckOutSelectedAsync(ticket.RootDocumentId, actor, selected.ToDictionary(id => id, id => files[id].VersionId), ct);
+        var (batchId, locks, acquiredCount) = await checkout.CheckOutSelectedAsync(ticket.RootDocumentId, actor, selected.ToDictionary(id => id, id => files[id].VersionId), ct);
         ticket.Actor = actor; ticket.Selected = selected; ticket.AutoParents = automatic; ticket.BatchId = batchId;
-        ticket.Locks = await db.Documents.AsNoTracking().Where(d => selected.Contains(d.DocumentId))
-            .Select(d => new WorkflowDocument(d.DocumentId, d.CurrentVersionId, d.CheckedOutBy, d.CheckedOutAt)).ToDictionaryAsync(d => d.DocumentId, ct);
-        int acquiredCount = await db.CheckoutBatchItems.CountAsync(i => i.BatchId == batchId, ct);
+        ticket.Locks = locks;
         return new { batchId, selectedCount = selected.Length, referenceOnlyCount = files.Count - selected.Length,
             acquiredCount, reusedLockCount = selected.Length - acquiredCount,
             automaticParentCount = automatic.Length, message = "只取得所選文件的修改鎖；下載失敗不代表鎖已取消，可依批次安全復原。" };

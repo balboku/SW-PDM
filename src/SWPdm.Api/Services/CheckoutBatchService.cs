@@ -11,7 +11,7 @@ public sealed record BatchRestoreItem(long DocumentId, long VersionId, DateTimeO
 
 public sealed class CheckoutBatchService(PdmDbContext db, IPdmRepository repository)
 {
-    public async Task<Guid> CheckOutSelectedAsync(long rootDocumentId, string actor,
+    public async Task<(Guid BatchId, Dictionary<long, WorkflowDocument> Locks, int Acquired)> CheckOutSelectedAsync(long rootDocumentId, string actor,
         IReadOnlyDictionary<long, long> expectedVersions, CancellationToken ct)
     {
         actor = CancelCheckoutService.NormalizeActor(actor);
@@ -34,7 +34,10 @@ public sealed class CheckoutBatchService(PdmDbContext db, IPdmRepository reposit
             batch.Items.Add(new() { DocumentId = document.DocumentId, VersionId = document.CurrentVersionId!.Value, LockTime = now });
         }
         db.CheckoutBatches.Add(batch); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        return batch.BatchId;
+        // Use the exact owner/time/version observed or written in this transaction.
+        // A post-commit SELECT could accidentally adopt a replacement owner's lock.
+        return (batch.BatchId, documents.ToDictionary(d => d.DocumentId,
+            d => new WorkflowDocument(d.DocumentId, d.CurrentVersionId, d.CheckedOutBy ?? actor, d.CheckedOutAt ?? now)), batch.Items.Count);
     }
 
     public async Task<object> CheckOutAsync(long documentId, string actor, bool includeRelations, CancellationToken ct)

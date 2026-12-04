@@ -20,7 +20,7 @@ public sealed class WorkflowIngestService(PdmDbContext db, PackageWorkflowServic
         if (!review.CanApply) throw Error("WORKFLOW_REVIEW_BLOCKED", "預檢仍有未出庫變更或缺檔，請修正後重新預檢。");
         await workflow.ValidateAsync(ticket, true, ct);
         if (review.UpdateDocumentIds.Length == 0)
-            return ticket.Result = ticket.Files.Select(f => new WorkflowOutcome(f.DocumentId, f.VersionId, f.VersionNo, "Reused")).ToArray();
+            return workflow.Complete(ticket, ticket.Files.Select(f => new WorkflowOutcome(f.DocumentId, f.VersionId, f.VersionNo, "Reused")).ToArray());
         string workspace = Path.Combine(Path.GetTempPath(), "swpdm_workflow_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(workspace);
         var createdStorage = new List<string>();
@@ -161,8 +161,9 @@ public sealed class WorkflowIngestService(PdmDbContext db, PackageWorkflowServic
             }
             await db.SaveChangesAsync(ct);
             ticket.CommitUncertain = true; await tx.CommitAsync(ct); committed = true;
-            ticket.Result = outcomes.Values.OrderBy(o => o.DocumentId).ToArray(); ticket.CommitUncertain = false;
-            return ticket.Result;
+            var result = workflow.Complete(ticket, outcomes.Values.OrderBy(o => o.DocumentId).ToArray());
+            ticket.CommitUncertain = false;
+            return result;
         }
         catch
         {
