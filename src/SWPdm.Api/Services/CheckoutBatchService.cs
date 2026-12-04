@@ -24,7 +24,11 @@ public sealed class CheckoutBatchService(PdmDbContext db, IPdmRepository reposit
             (d.CheckedOutBy != null && !d.CheckedOutBy.Equals(actor, StringComparison.OrdinalIgnoreCase))))
             throw new CancelCheckoutConflictException("所選文件的版本／鎖已改變，未取得新鎖；請重建預覽。");
         var now = MicrosecondNow();
-        var batch = new PdmCheckoutBatch { BatchId = Guid.NewGuid(), RootDocumentId = rootDocumentId, Actor = actor, CreatedAt = now };
+        // The navigation root is not necessarily a newly acquired lock. Persist
+        // that distinction at creation, never infer it from missing item rows.
+        bool acquiresRoot = documents.Any(d => d.DocumentId == rootDocumentId && d.CheckedOutBy == null);
+        var batch = new PdmCheckoutBatch { BatchId = acquiresRoot ? Guid.NewGuid() : NewRootlessBatchId(),
+            RootDocumentId = rootDocumentId, Actor = actor, CreatedAt = now };
         foreach (var document in documents.Where(d => d.CheckedOutBy == null))
         {
             int updated = await db.Documents.Where(d => d.DocumentId == document.DocumentId && d.CurrentVersionId == document.CurrentVersionId &&
@@ -131,9 +135,31 @@ public sealed class CheckoutBatchService(PdmDbContext db, IPdmRepository reposit
             ?? throw new KeyNotFoundException("找不到指定根圖檔的出庫批次；請重新載入批次清單，不會改用其他批次。");
         if (!string.Equals(batch.Actor, actor, StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("只能預覽及復原自己的出庫批次。");
-        if (!batch.Items.Any(i => i.DocumentId == rootId))
+        bool containsRoot = batch.Items.Any(i => i.DocumentId == rootId);
+        bool rootless = IsRootlessBatchId(batch.BatchId);
+        if (rootless && containsRoot)
+            throw new CancelCheckoutConflictException("批次範圍與根圖檔鎖定紀錄不符，未解除任何鎖，請人工確認。");
+        if (!rootless && !containsRoot)
             throw new CancelCheckoutConflictException("批次缺少根圖檔鎖定紀錄，未解除任何鎖，請人工確認。");
         return batch;
+    }
+
+    // Existing IDs are random v4. Reserve an application-defined UUIDv8
+    // profile ('R','0' suffix) only for batches explicitly created without
+    // a new root lock. The ID is opaque to clients, not an authorization token.
+    private static Guid NewRootlessBatchId()
+    {
+        var bytes = Guid.NewGuid().ToByteArray(bigEndian: true);
+        bytes[6] = (byte)((bytes[6] & 0x0f) | 0x80);
+        bytes[14] = (byte)'R'; bytes[15] = (byte)'0';
+        return new Guid(bytes, bigEndian: true);
+    }
+
+    private static bool IsRootlessBatchId(Guid id)
+    {
+        var bytes = id.ToByteArray(bigEndian: true);
+        return (bytes[6] >> 4) == 8 && (bytes[8] & 0xc0) == 0x80 &&
+            bytes[14] == (byte)'R' && bytes[15] == (byte)'0';
     }
 
     private static BatchRestoreItem Evaluate(PdmCheckoutBatchItem item, PdmDocument? document, string actor)
