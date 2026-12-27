@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, getBatchCheckoutPreview, undoCheckOutDocument } from '../lib/api';
-import { isBatchPreview } from '../lib/vault-model';
+import { isAxiosError } from 'axios';
+import { isBatchPreview, type BatchPreview } from '../lib/vault-model';
 import { allSelectedLocksReleased, blockingWorkflowChecks, type WorkflowFileCheck, type WorkflowOutcome } from '../lib/workflow-feedback';
 import { Modal, Button } from './ui';
 
@@ -31,7 +32,7 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
   const [roles, setRoles] = useState<Record<number, string>>({});
   const [actor, setActor] = useState('');
   const [batchId, setBatchId] = useState<string | null>(null);
-  const [restore, setRestore] = useState<any>(null);
+  const [restore, setRestore] = useState<BatchPreview | null>(null);
   const [upload, setUpload] = useState<File | null>(null);
   const [reason, setReason] = useState('');
   const [review, setReview] = useState<Review | null>(null);
@@ -44,10 +45,18 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
   const [precheckError, setPrecheckError] = useState('');
   const [message, setMessage] = useState('');
   const feedbackHeading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  const resetPlan = () => {
+    setActor(''); setReason('');
     setPlan(null); setImpact(null); setBatchId(null); setRestore(null); setReview(null); setResult(null);
     setRestorableCount(undefined);
     setParents([]); setOverrides({}); setRoles({}); setUpload(null); setError(''); setPrecheckError(''); setMessage('');
+  };
+  const endPlan = () => {
+    sessionStorage.removeItem(`pdm-workflow-${documentId}`);
+    resetPlan();
+  };
+  useEffect(() => {
+    resetPlan();
     const token = sessionStorage.getItem(`pdm-workflow-${documentId}`);
     let current = true;
     if (token) {
@@ -74,8 +83,8 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
   const run = async (action: () => Promise<void>, errorTarget: 'workflow' | 'precheck' = 'workflow') => {
     if (busy) return;
     setBusy(true); setError(''); setMessage('');
-    try { await action(); } catch (e: any) {
-      let problem = e.response?.data;
+    try { await action(); } catch (e) {
+      let problem = isAxiosError(e) ? e.response?.data : null;
       if (problem instanceof Blob) { try { problem = JSON.parse(await problem.text()); } catch { problem = null; } }
       const detail = problem?.detail || '操作未完成，請保留本機檔案並重新檢查；不要重複送出。';
       if (errorTarget === 'precheck') setPrecheckError(detail);
@@ -115,9 +124,7 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
   const close = () => {
     if (busy) return;
     if (result && (selectedLocksReleased || restorableCount === 0)) {
-      sessionStorage.removeItem(`pdm-workflow-${documentId}`);
-      setPlan(null); setBatchId(null); setResult(null); setReview(null); setRestore(null); setUpload(null); setReason('');
-      setRestorableCount(undefined); setPrecheckError(''); setMessage('');
+      endPlan();
     }
     onClose();
   };
@@ -207,8 +214,9 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
           <Button variant="secondary" disabled={busy} onClick={() => run(() => download(plan.token))}>重新下載同一套件</Button>
             <label className="block">2. 上傳修改後的完整 ZIP<input type="file" accept=".zip" className="mt-2 block w-full min-w-0" disabled={busy}
               onChange={e => { setUpload(e.target.files?.[0] ?? null); setReview(null); setPrecheckError(''); }} /></label>
-            <label className="block">變更原因<textarea className="mt-1 block w-full rounded bg-gray-800 p-2" value={reason} maxLength={1000} disabled={busy}
+            <label className="block">變更原因（必填）<textarea className="mt-1 block w-full rounded bg-gray-800 p-2" value={reason} maxLength={1000} disabled={busy}
               onChange={e => { setReason(e.target.value); setReview(null); setPrecheckError(''); }} /></label>
+            {!review && (!upload || !reason.trim()) && <p className="text-amber-300">預檢前請{[!upload && '選擇完整 ZIP', !reason.trim() && '填寫變更原因'].filter(Boolean).join('並')}。</p>}
             <Button disabled={busy || !upload || !reason.trim()} onClick={() => run(async () => {
               const form = new FormData(); form.append('file', upload!); form.append('reason', reason);
               setReview(null); setPrecheckError('');
@@ -229,8 +237,10 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
             <Button disabled={busy} onClick={() => run(async () => {
               const response = await api.post(`/api/workflows/${plan.token}/apply`, { reviewId: review.reviewId });
               setRestore(null); setRestorableCount(undefined); setResult(response.data.files);
-            })}>確認重建並入庫修改集</Button>
-            <p>將啟動獨立 SolidWorks 檢查。請先儲存並關閉既有 SolidWorks；檢查失敗不建立新版。</p>
+            })}>{review.updateCount === 0 ? '確認沿用原版本' : '確認重建並入庫修改集'}</Button>
+            {review.updateCount === 0
+              ? <p>內容未變更，將沿用原版本，不啟動 SolidWorks，也不會自動解除出庫鎖。確認後請檢查鎖定狀態。</p>
+              : <p>將啟動獨立 SolidWorks 檢查。請先儲存並關閉既有 SolidWorks；檢查失敗不建立新版。</p>}
           </div>}
         </>}
       </>}
@@ -242,12 +252,24 @@ export function WorkflowModal({ isOpen, documentId, versionId, onClose }: {
               if (result) setRestorableCount(data.restorableCount);
             })}>預覽可復原項目</Button>
             {restore && <><p>可解除 {restore.restorableCount} 份；既有鎖、已入庫或後續新鎖不會解除。</p>
-              {restore.items.map((item: any) => <p className="break-all" key={item.documentId}>{item.fileName} · {item.reason}</p>)}
+              {restore.items.map((item) => <p className="break-all" key={item.documentId}>{item.fileName} · {item.reason}</p>)}
+              {!restore.items.length && <p>本次均沿用原有鎖，沒有新鎖需要解除。</p>}
+              {!restore.canRestore && !result && <Button variant="secondary" disabled={busy} onClick={endPlan}>結束此計畫，保留既有鎖</Button>}
               <Button disabled={busy || !restore.canRestore} onClick={() => run(async () => {
-                await undoCheckOutDocument(documentId, { actor: actor.trim(), includeBatch: true, batchId });
                 setRestore(null); setReview(null); setPrecheckError('');
-                if (result) { setRestorableCount(undefined); setLockCheckAttempt(attempt => attempt + 1); }
-                else setMessage('已安全處理本次批次；請關閉並重新開啟工作套件，建立新的修改計畫。');
+                const reply = await undoCheckOutDocument(documentId, { actor: actor.trim(), includeBatch: true, batchId });
+                if (reply?.scope !== 'CheckoutBatch' || reply.batchId !== batchId ||
+                    !Number.isSafeInteger(reply.restoredCount) || reply.restoredCount < 0 || reply.restoredCount > restore.restorableCount)
+                  throw new Error('Invalid restore result');
+                const remaining = await loadRestorePreview(documentId, actor, batchId);
+                if (result) setRestorableCount(remaining.restorableCount);
+                if (remaining.canRestore) {
+                  setRestore(remaining);
+                  setError('仍有本次新鎖，請核對下方可復原項目。');
+                } else if (!result) {
+                  endPlan();
+                  setMessage(`本次已解除 ${reply.restoredCount} 份鎖，已無可復原的新鎖。可直接建立新預覽。`);
+                }
               })}>確認解除本次可復原鎖</Button></>}
           </details>}
       <div className="pt-2"><Button variant="secondary" disabled={busy} onClick={close}>{result ? '返回圖檔中心' : batchId ? '關閉（不自動取消出庫）' : '關閉'}</Button></div>

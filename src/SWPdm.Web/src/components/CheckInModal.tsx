@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Modal, Button } from './ui';
 import { getDocumentRelations, ingestCad, uploadTempFile } from '../lib/api';
-import { getRootIngestOutcome } from '../lib/ingest-outcome';
+import { isAxiosError } from 'axios';
+import { cadFileError, cadRequestError } from '../lib/cad-input';
+import { getRootIngestOutcome, rootReceipt, type IngestResult } from '../lib/ingest-outcome';
 import {
   AlertCircle,
   ArrowRight,
@@ -47,6 +49,7 @@ type CheckInStatus =
   | 'processing'
   | 'identity-mismatch'
   | 'success'
+  | 'unknown'
   | 'error';
 
 export const CheckInModal: React.FC<CheckInModalProps> = ({
@@ -66,7 +69,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
   const [identityMismatch, setIdentityMismatch] = useState<IdentityMismatch | null>(null);
   const [relationImpact, setRelationImpact] = useState<RelationImpact | null>(null);
   const [impactStatus, setImpactStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<IngestResult | null>(null);
 
   const isBusy = status === 'uploading' || status === 'processing';
 
@@ -83,6 +86,8 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
 
   const handleFileSelected = (selectedFile: File | null) => {
     resetSelectedFile();
+    const problem = selectedFile && cadFileError(selectedFile);
+    if (problem) { setStatus('error'); setErrorMessage(problem); return; }
     setFile(selectedFile);
   };
 
@@ -103,7 +108,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
         whereUsed: Array.isArray(data?.whereUsed) ? data.whereUsed : []
       });
       setImpactStatus('ready');
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to load part-number change impact', error);
       setRelationImpact(null);
       setImpactStatus('error');
@@ -111,7 +116,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
   };
 
   const handleSubmit = async (createNewDocumentForPartNumberChange = false) => {
-    if (!file) return;
+    if (!file || isBusy || !userName.trim() || !changeReason.trim()) return;
 
     try {
       setErrorMessage('');
@@ -131,14 +136,17 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
       const ingestResult = await ingestCad(
         serverLocalPath,
         shouldIngestReferences,
-        userName,
-        changeReason,
+        userName.trim(),
+        changeReason.trim(),
         documentId,
         createNewDocumentForPartNumberChange
       );
 
-      const outcome = getRootIngestOutcome(ingestResult);
-      if (outcome === 'Unknown') throw new Error('伺服器回傳無法辨識的入庫結果。請返回圖檔中心重新整理版本與鎖定狀態，不要重複送出。');
+      const { outcome } = rootReceipt(ingestResult);
+      if (outcome === 'Unknown' || (!createNewDocumentForPartNumberChange && ingestResult.rootDocumentId !== documentId)) {
+        setStatus('unknown');
+        return;
+      }
       setResult(ingestResult);
       setStatus('success');
 
@@ -148,11 +156,12 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
           handleClose();
         }, 1500);
       }
-    } catch (error: any) {
-      const problem = error.response?.data;
+    } catch (error) {
+      const response = isAxiosError<IdentityMismatch>(error) ? error.response : undefined;
+      const problem = response?.data;
       const isIdentityMismatch =
         !createNewDocumentForPartNumberChange &&
-        error.response?.status === 409 &&
+        response?.status === 409 &&
         problem?.code === 'CAD_IDENTITY_MISMATCH';
       const canBranch =
         isIdentityMismatch &&
@@ -172,9 +181,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
       setStatus('error');
       setErrorMessage(
         problem?.partNumberChangeBlockReason ||
-        problem?.detail ||
-        error.message ||
-        '入庫時發生錯誤'
+        cadRequestError(error, '入庫未確認完成，請先至圖檔中心確認版本與連線。')
       );
     }
   };
@@ -212,7 +219,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
 
         <div>
           <label className="mb-1.5 block text-xs font-medium text-gray-400" htmlFor="checkin-user-name">
-            入庫人員
+            入庫人員（必填）
           </label>
           <input
             id="checkin-user-name"
@@ -226,8 +233,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
 
         <div>
           <label className="mb-1.5 block text-xs font-medium text-gray-400" htmlFor="checkin-change-reason">
-            變更原因
-            {status === 'identity-mismatch' && <span className="ml-1 text-amber-400">（建立新品號必填）</span>}
+            變更原因（必填）
           </label>
           <textarea
             id="checkin-change-reason"
@@ -240,7 +246,12 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
           />
         </div>
 
-        {status === 'success' ? (
+        {status !== 'success' && status !== 'unknown' && (!userName.trim() || !changeReason.trim()) &&
+          <p className="text-sm text-amber-300">請填寫{[!userName.trim() && '入庫人員', !changeReason.trim() && '變更原因'].filter(Boolean).join('及')}後再確認入庫。</p>}
+        {status === 'unknown' ? <div role="alert">
+          <p>無法確認入庫結果。請返回圖檔中心核對版本及鎖定狀態，請勿重複送出。</p>
+          <Button onClick={handleClose}>返回圖檔中心</Button>
+        </div> : status === 'success' ? (
           <div className="py-5 text-center animate-in zoom-in-95 duration-300">
             <CheckCircle className="mx-auto mb-3 h-12 w-12 text-green-500" />
             <h3 className="text-lg font-semibold text-white">
@@ -433,7 +444,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
               </Button>
               <Button
                 onClick={() => handleSubmit(false)}
-                disabled={!file || isBusy}
+                disabled={!file || isBusy || !userName.trim() || !changeReason.trim()}
                 className="sm:min-w-[100px]"
               >
                 {isBusy ? (

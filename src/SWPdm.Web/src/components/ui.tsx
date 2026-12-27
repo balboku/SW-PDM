@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ButtonHTMLAttributes, type ReactNode, useLayoutEffect, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -38,7 +38,7 @@ export const Card = ({ children, className = '' }: { children: ReactNode, classN
   </div>
 );
 
-export const Button = ({ children, onClick, variant = 'primary', className = '', ...props }: any) => {
+export const Button = ({ children, onClick, variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {variant?: 'primary' | 'secondary' | 'accent'}) => {
   const base = "inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-md transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed";
   
   const variants = {
@@ -48,7 +48,7 @@ export const Button = ({ children, onClick, variant = 'primary', className = '',
   };
 
   return (
-    <button onClick={onClick} className={`${base} ${variants[variant as keyof typeof variants]} ${className}`} {...props}>
+    <button onClick={onClick} className={`${base} ${variants[variant]} ${className}`} {...props}>
       {children}
     </button>
   );
@@ -62,11 +62,13 @@ const Overlay = ({ isOpen, onClose, title, children, contentKey, drawer = false 
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  close.current = onClose;
   const [smallScreen, setSmallScreen] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
   const isModal = !drawer || smallScreen;
   const modalRef = useRef(isModal);
-  modalRef.current = isModal;
+  useLayoutEffect(() => {
+    close.current = onClose;
+    modalRef.current = isModal;
+  }, [onClose, isModal]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1023px)');

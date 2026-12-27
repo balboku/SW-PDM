@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { isAxiosError } from 'axios';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from './ui';
 import { getCheckoutReferences, checkOutDocument } from '../lib/api';
-import { checkoutTargets } from '../lib/vault-model';
+import { checkoutTargets, type CheckoutFile, type CheckoutScope } from '../lib/vault-model';
 import { AlertCircle, CheckCircle2, FileText, Package, Layout, Loader2, Lock, Unlock } from 'lucide-react';
 
 interface CheckOutModalProps {
@@ -9,7 +10,7 @@ interface CheckOutModalProps {
   onClose: () => void;
   documentId: number;
   fileName: string;
-  onSuccess: (checkedOutBy: string, result?: any) => void;
+  onSuccess: (checkedOutBy: string, result?: {batchId: string; acquiredCount: number; reusedLockCount: number}) => void;
 }
 
 export const CheckOutModal: React.FC<CheckOutModalProps> = ({ 
@@ -21,7 +22,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
 }) => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<CheckoutScope | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [userName, setUserName] = useState('User');
   const [submitError, setSubmitError] = useState('');
@@ -30,7 +31,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
 
   const relatedFiles = data ? checkoutTargets(documentId, data) : [];
   const normalizedUserName = userName.trim().toLowerCase();
-  const blockingLocks = relatedFiles.filter((file: any) => (
+  const blockingLocks = relatedFiles.filter((file: CheckoutFile) => (
     file.checkedOutBy &&
     file.checkedOutBy.trim().toLowerCase() !== normalizedUserName
   ));
@@ -43,15 +44,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
     }
   }, [submitError]);
 
-  useEffect(() => {
-    if (isOpen) {
-      setSubmitError('');
-      void loadReferences();
-    }
-    return () => { requestId.current++; };
-  }, [isOpen, documentId]);
-
-  const loadReferences = async () => {
+  const loadReferences = useCallback(async () => {
     const currentRequest = ++requestId.current;
     setLoading(true);
     setError(null);
@@ -65,14 +58,23 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
           typeof file.originalFileName === 'string' && (file.checkedOutBy == null || typeof file.checkedOutBy === 'string')))
         throw new Error('關聯文件身分不完整，請重新檢查。');
       if (requestId.current === currentRequest) setData(res);
-    } catch (err: any) {
+    } catch (err) {
       if (requestId.current !== currentRequest) return;
-      const errorData = err.response?.data;
-      setError(typeof errorData === 'string' ? errorData : (errorData?.title || errorData?.detail || err.message || '無法載入關聯資料'));
+      const errorData = isAxiosError(err) ? err.response?.data : null;
+      setError(typeof errorData === 'string' ? errorData : (errorData?.title || errorData?.detail || (err instanceof Error && !isAxiosError(err) && err.message) || '無法載入關聯資料'));
     } finally {
       if (requestId.current === currentRequest) setLoading(false);
     }
-  };
+  }, [documentId]);
+
+  const invalidateRequests = () => { requestId.current++; };
+  useEffect(() => {
+    if (isOpen) {
+      setSubmitError('');
+      void loadReferences();
+    }
+    return invalidateRequests;
+  }, [isOpen, loadReferences]);
 
   const handleConfirm = async () => {
     if (hasBlockingLocks || loading || error || !data || !userName.trim() || submitting) {
@@ -85,8 +87,8 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
       const result = await checkOutDocument(documentId, userName.trim(), true);
       onSuccess(userName.trim(), result);
       onClose();
-    } catch (err: any) {
-      const errorData = err.response?.data;
+    } catch (err) {
+      const errorData = isAxiosError(err) ? err.response?.data : null;
       const errorMsg = typeof errorData === 'string' ? errorData : (errorData?.detail || errorData?.title || '出庫失敗');
       
       setSubmitError(errorMsg);
@@ -95,7 +97,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
     }
   };
 
-  const renderCheckoutStatus = (file: any) => {
+  const renderCheckoutStatus = (file: CheckoutFile) => {
     if (!file.checkedOutBy) {
       return (
         <span className="inline-flex items-center gap-1 text-[10px] bg-green-500/10 text-green-400 px-1.5 py-0.5 rounded border border-green-500/20">
@@ -129,7 +131,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
             本次範圍：本圖 1 份＋關聯檔 {relatedFiles.length} 份，共 {relatedFiles.length + 1} 份。
             {relatedFiles.some(file => file.checkedOutBy?.trim().toLowerCase() === normalizedUserName) && ' 您已持有的鎖會沿用，不重複出庫。'}
           </p>}
-          {!loading && !error && data?.whereUsed?.length > 0 && <p className="mt-2 text-xs text-blue-200">使用本文件的上層父文件僅供查閱，不會取得其鎖，也不計入這次批次。</p>}
+          {!loading && !error && data && data.whereUsed.length > 0 && <p className="mt-2 text-xs text-blue-200">使用本文件的上層父文件僅供查閱，不會取得其鎖，也不計入這次批次。</p>}
         </div>
 
         <div>
@@ -171,7 +173,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
                 </div>
               ) : (
                 <ul className="divide-y divide-gray-800">
-                  {relatedFiles.map((file: any) => (
+                  {relatedFiles.map((file: CheckoutFile) => (
                     <li key={file.documentId ?? file.versionId} className="flex items-start gap-3 p-3">
                       {file.documentType === 'Drawing' ? <FileText size={18} className="mt-1 shrink-0 text-purple-400" /> : <Package size={18} className="mt-1 shrink-0 text-blue-400" />}
                       <div className="min-w-0 flex-1">

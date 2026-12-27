@@ -3,7 +3,7 @@ import { downloadFileName } from './ui-model';
 
 // 動態取得 API 位址，支援區域網路分享
 const API_HOST = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-export const API_BASE = (import.meta as any).env?.VITE_PDM_API_URL || `http://${API_HOST}:5000`;
+export const API_BASE = (import.meta as ImportMeta & {env?: Record<string, string>}).env?.VITE_PDM_API_URL || `http://${API_HOST}:5000`;
 export const api = axios.create({
   baseURL: API_BASE,
   headers: {
@@ -183,11 +183,6 @@ export const getBatchCheckoutPreview = async (id: number, actor: string, batchId
 
 export const getCancelCheckoutPreview = async (documentId: number, actor: string) => {
   const response = await api.get(`/api/documents/${documentId}/undo-checkout-preview`, { params: { actor } });
-  return response.data;
-};
-
-export const checkInDocument = async (documentId: number, request: CancelCheckoutRequest) => {
-  const response = await api.post(`/api/documents/${documentId}/checkin`, request);
   return response.data;
 };
 

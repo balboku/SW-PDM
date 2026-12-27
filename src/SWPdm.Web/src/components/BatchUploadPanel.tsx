@@ -1,3 +1,4 @@
+import { cadRequestError } from '../lib/cad-input';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -87,6 +88,8 @@ export const BatchUploadPanel: React.FC<BatchUploadPanelProps> = ({
       return `單次最多可匯入 ${MAX_FILE_COUNT} 個 CAD 檔案。`;
     }
 
+    if (files.some(file => !file.size)) return '批次中有空檔，請重新儲存後再選擇檔案。';
+
     if (summary.totalBytes > MAX_TOTAL_BYTES) {
       return '單次批次檔案總量不可超過 1 GiB。';
     }
@@ -96,7 +99,7 @@ export const BatchUploadPanel: React.FC<BatchUploadPanelProps> = ({
     }
 
     return '';
-  }, [files.length, summary.totalBytes, userName]);
+  }, [files, summary.totalBytes, userName]);
 
   const handleSelectedFiles = (selectedFiles: File[]) => {
     const cadFiles = selectedFiles.filter((file) =>
@@ -145,15 +148,10 @@ export const BatchUploadPanel: React.FC<BatchUploadPanelProps> = ({
       const response = await ingestCadBatch(files, userName.trim(), changeReason);
       setResult(response);
       setStatus('complete');
-    } catch (error: any) {
+    } catch (error) {
       console.error('Batch ingest failed', error);
       setStatus('error');
-      setErrorMessage(
-        error.response?.data?.detail ||
-        error.response?.data?.errors?.files?.[0] ||
-        error.message ||
-        '批次匯入失敗'
-      );
+      setErrorMessage(cadRequestError(error, '批次匯入失敗，請確認連線及檔案後重試。'));
     }
   };
 
@@ -268,7 +266,7 @@ export const BatchUploadPanel: React.FC<BatchUploadPanelProps> = ({
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  共用變更原因（選填）
+                  共用變更原因（首次匯入選填，更新既有文件必填）
                 </label>
                 <input
                   type="text"

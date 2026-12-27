@@ -151,6 +151,7 @@ public sealed partial class PackageTests
         Assert.Equal("application/zip", result.Content.Headers.ContentType!.MediaType);
         using var zip = await Zip(result);
         Assert.Equal(count + 1, zip.Entries.Count);
+        Assert.Null(zip.GetEntry("baseline.json"));
         Assert.Contains(zip.Entries, e => e.Name == "v2__same.sldprt");
         Assert.Contains(zip.Entries, e => e.Name == "v3__same.sldprt");
         var manifest = await Manifest(zip);
@@ -314,9 +315,9 @@ public sealed partial class PackageTests
         AssertClean(h);
     }
 
-    private static async Task<ContractHost> Fixture()
+    private static async Task<ContractHost> Fixture(Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor? interceptor = null)
     {
-        var h = await ContractHost.Start();
+        var h = await ContractHost.Start(interceptor);
         await h.WithDb(async db => { await db.BomOccurrences.ExecuteDeleteAsync(); await db.DocumentVersions.ExecuteDeleteAsync(); await db.Documents.ExecuteDeleteAsync(); });
         await Add(h, 1, 1, "root.sldasm", SolidWorksDocumentKind.Assembly, [Ref(Source(h, "a/same.sldprt")), Ref(Source(h, "b/same.sldprt"))]);
         await Add(h, 2, 2, "a/same.sldprt", SolidWorksDocumentKind.Part, []);

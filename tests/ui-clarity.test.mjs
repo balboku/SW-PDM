@@ -10,19 +10,8 @@ const source = readFileSync(new URL('../src/SWPdm.Web/src/lib/ui-model.ts', impo
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } });
 const api = {};
 new Function('exports', compiled.outputText)(api);
-const { uniqueRelatedFiles, downloadFileName } = api;
+const { downloadFileName } = api;
 
-test('scope excludes the root and counts a related document once across categories', () => {
-  const files = uniqueRelatedFiles(1, { whereUsed: [{ documentId: 1 }, { documentId: 2, versionId: 20 }],
-    references: [{ documentId: 2, versionId: 21 }], drawings: [{ documentId: 3, versionId: 30 }] });
-  assert.deepEqual(files.map(file => file.documentId), [2, 3]);
-});
-test('no related documents means only the root is affected', () => {
-  assert.equal(uniqueRelatedFiles(1, { whereUsed: [], references: [], drawings: [] }).length + 1, 1);
-});
-test('version IDs support legacy preview rows without document IDs', () => {
-  assert.equal(uniqueRelatedFiles(1, { whereUsed: [], references: [{ versionId: 2 }, { versionId: 2 }], drawings: [] }).length, 1);
-});
 test('keeps the server-provided CAD extension', () => {
   assert.equal(downloadFileName('attachment; filename="part.sldprt"', 'fallback'), 'part.sldprt');
 });

@@ -23,26 +23,14 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
             throw new ArgumentException("父文件必須是影響分析中的現行已確認關聯，不接受僅檔名候選。");
         var extra = await db.Documents.AsNoTracking().Where(d => parents.Contains(d.DocumentId)).Select(d => d.CurrentVersionId).ToArrayAsync(ct);
         if (extra.Any(v => v == null)) throw Error("WORKFLOW_STALE", "父文件缺目前版本，請先確認。");
-        byte[] bytes = await packages.BuildAsync(request.RootVersionId, request.UseLatest, request.VersionOverrides,
-            request.IncludeDrawings, ct, extra.Select(v => v!.Value).ToArray());
-        if (bytes.LongLength > MaxUploadBytes) throw Error("WORKFLOW_LIMIT", "工作套件上限為64MiB；請縮小範圍，或使用一般 Pack & Go。");
-        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-        if (zip.Entries.Sum(e => e.Length) > MaxUploadBytes) throw Error("WORKFLOW_LIMIT", "解壓後工作檔案超過64MiB，請縮小修改範圍；一般 Pack & Go 上限不變。");
-        using var manifest = await JsonDocument.ParseAsync(zip.GetEntry("manifest.json")!.Open(), cancellationToken: ct);
-        var files = manifest.RootElement.GetProperty("files").Deserialize<WorkflowFile[]>(Json)!;
-        var snapshot = files.GroupBy(f => f.DocumentId).Select(g => new WorkflowDocument(g.Key, g.First().CurrentVersionId, null, null)).ToArray();
-        var ticket = new WorkflowTicket { RootDocumentId = root.DocumentId, Files = files, Snapshot = snapshot, Zip = bytes };
+        var baseline = new WorkflowBaseline();
+        var bundle = await packages.BuildPackageAsync(request.RootVersionId, request.UseLatest, request.VersionOverrides,
+            request.IncludeDrawings, ct, extra.Select(v => v!.Value).ToArray(), baseline);
+        if (bundle.Zip.LongLength > MaxUploadBytes) throw Error("WORKFLOW_LIMIT", "工作套件上限為64MiB；請縮小範圍，或使用一般 Pack & Go。");
+        if (bundle.ExpandedLength > MaxUploadBytes) throw Error("WORKFLOW_LIMIT", "解壓後工作檔案超過64MiB，請縮小修改範圍；一般 Pack & Go 上限不變。");
+        var snapshot = bundle.Files.GroupBy(f => f.DocumentId).Select(g => new WorkflowDocument(g.Key, g.First().CurrentVersionId, null, null)).ToArray();
+        var ticket = new WorkflowTicket(baseline) { RootDocumentId = root.DocumentId, Files = bundle.Files, Snapshot = snapshot, Zip = bundle.Zip };
         await ValidateAsync(ticket, false, ct);
-        using (var buffer = new MemoryStream())
-        {
-            await buffer.WriteAsync(bytes, ct); buffer.Position = 0;
-            using (var updated = new ZipArchive(buffer, ZipArchiveMode.Update, leaveOpen: true))
-            {
-                await using var output = updated.CreateEntry("baseline.json").Open();
-                await JsonSerializer.SerializeAsync(output, new { schemaVersion = 1, token = ticket.Token, ticket.ExpiresAt }, Json, ct);
-            }
-            ticket.Zip = buffer.ToArray();
-        }
         await tickets.AddAsync(ticket, MatchingLockCountAsync, ct);
         return await DescribeAsync(ticket, analysis, ct);
     }
@@ -53,10 +41,12 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
         var docs = await db.Documents.AsNoTracking().Where(d => ids.Contains(d.DocumentId)).ToDictionaryAsync(d => d.DocumentId, ct);
         var versions = await db.DocumentVersions.AsNoTracking().Where(v => ids.Contains(v.DocumentId))
             .Select(v => new { v.DocumentId, v.VersionId, v.VersionNo, v.RevisionLabel, v.LifecycleState }).ToArrayAsync(ct);
+        var byDocument = versions.ToLookup(v => v.DocumentId);
+        var byVersion = versions.ToDictionary(v => v.VersionId);
         return new { ticket.Token, ticket.ExpiresAt, ticket.RootDocumentId, impact = analysis, nativeReferencesChecked = true,
             engineeringChecked = false, files = ticket.Files.Select(f => new { file = f, partNumber = docs[f.DocumentId].PartNumber,
-                checkedOutBy = docs[f.DocumentId].CheckedOutBy, versions = versions.Where(v => v.DocumentId == f.DocumentId),
-                editable = f.VersionId == docs[f.DocumentId].CurrentVersionId && versions.Single(v => v.VersionId == f.VersionId).LifecycleState == "WIP" }) };
+                checkedOutBy = docs[f.DocumentId].CheckedOutBy, versions = byDocument[f.DocumentId],
+                editable = f.VersionId == docs[f.DocumentId].CurrentVersionId && byVersion[f.VersionId].LifecycleState == "WIP" }) };
     }
 
     public async Task<object> ResumeAsync(WorkflowTicket ticket, CancellationToken ct)
@@ -135,10 +125,15 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
         var uploads = await ReadUploadAsync(ticket, uploaded, ct);
         var changed = ticket.Files.Where(f => uploads.TryGetValue(f.FileName, out var bytes) && Hash(bytes) != f.PackageSha256).Select(f => f.DocumentId).ToHashSet();
         var referenceChanged = new HashSet<long>();
+        var filesByVersion = ticket.Files.ToDictionary(f => f.VersionId);
+        var versionIds = filesByVersion.Keys.ToArray();
+        var links = (await db.BomOccurrences.AsNoTracking().Where(b => versionIds.Contains(b.ParentVersionId) &&
+                !b.IsVirtual && b.ChildVersionId != null)
+            .Select(b => new { b.ParentVersionId, b.ChildVersionId }).ToArrayAsync(ct))
+            .ToLookup(b => b.ParentVersionId, b => b.ChildVersionId!.Value);
         foreach (var file in ticket.Files)
         {
-            long[] original = await db.BomOccurrences.AsNoTracking().Where(b => b.ParentVersionId == file.VersionId && !b.IsVirtual && b.ChildVersionId != null)
-                .Select(b => b.ChildVersionId!.Value).Distinct().ToArrayAsync(ct);
+            var original = links[file.VersionId];
             long[] adopted = file.Dependencies.Where(d => d.Purpose is "AssemblyComponent" or "DrawingModel").Select(d => d.VersionId).Distinct().ToArray();
             if (!original.ToHashSet().SetEquals(adopted)) referenceChanged.Add(file.DocumentId);
         }
@@ -147,7 +142,7 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
         do {
             grew = false;
             foreach (var parent in ticket.Files.Where(f => ticket.AutoParents.Contains(f.DocumentId)))
-                if (parent.Dependencies.Any(d => updates.Contains(ticket.Files.Single(f => f.VersionId == d.VersionId).DocumentId)) && updates.Add(parent.DocumentId)) grew = true;
+                if (parent.Dependencies.Any(d => updates.Contains(filesByVersion[d.VersionId].DocumentId)) && updates.Add(parent.DocumentId)) grew = true;
         } while (grew);
         var checks = ticket.Files.Select(f => {
             bool provided = uploads.ContainsKey(f.FileName), content = changed.Contains(f.DocumentId), refs = referenceChanged.Contains(f.DocumentId);
@@ -173,11 +168,17 @@ public sealed class PackageWorkflowService(PdmDbContext db, CadPackageService pa
         foreach (var observed in ticket.Snapshot)
             if (!docs.TryGetValue(observed.DocumentId, out var doc) || doc.CurrentVersionId != observed.CurrentVersionId)
                 throw Error("WORKFLOW_STALE", "庫內版本已變更，請保留修改檔並重新預覽／比對，未寫入新版。");
+        var versionIds = ticket.Files.Select(f => f.VersionId).Distinct().ToArray();
+        var byParent = (await db.BomOccurrences.AsNoTracking().Where(b => versionIds.Contains(b.ParentVersionId))
+            .ToArrayAsync(ct)).ToLookup(b => b.ParentVersionId);
+        var versions = await db.DocumentVersions.AsNoTracking().Where(v => versionIds.Contains(v.VersionId))
+            .Select(v => new { v.VersionId, v.ChecksumSha256, v.StorageFileId }).ToDictionaryAsync(v => v.VersionId, ct);
         foreach (var file in ticket.Files)
         {
-            var bom = await db.BomOccurrences.AsNoTracking().Where(b => b.ParentVersionId == file.VersionId).ToArrayAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            var bom = byParent[file.VersionId];
             if (BomHash(bom) != file.BomSha256) throw Error("WORKFLOW_STALE", "預覽後參照關係已改變，請重建預覽；未寫入新版。");
-            var version = await db.DocumentVersions.AsNoTracking().SingleOrDefaultAsync(v => v.VersionId == file.VersionId, ct);
+            var version = versions.GetValueOrDefault(file.VersionId);
             if (version == null || !string.Equals(version.ChecksumSha256, file.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
                 Hash(await File.ReadAllBytesAsync(storage.GetPackageSourcePath(version.StorageFileId), ct)) != file.SourceSha256)
                 throw Error("WORKFLOW_SOURCE_CHANGED", "來源完整性已變更，請停止修改並重新確認，未寫入新版。");

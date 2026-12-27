@@ -33,6 +33,13 @@ public sealed partial class PackageTests
         Assert.Equal(HttpStatusCode.Forbidden, (await h.Client.PostAsJsonAsync(path, new { actor = "Other", includeBatch = true, batchId = batch })).StatusCode);
         Assert.Equal(before, await Snapshot(h));
         var preview = await h.Client.GetFromJsonAsync<JsonElement>($"{path}-preview?actor=User&includeBatch=true&batchId={batch}");
+        Assert.False(preview.GetProperty("rootLockAcquired").GetBoolean());
+        var batches = await h.Client.GetFromJsonAsync<JsonElement[]>($"/api/documents/{root}/checkout-batches?actor=User");
+        var listed = Assert.Single(batches!, b => b.GetProperty("batchId").GetGuid() == batch);
+        Assert.False(listed.GetProperty("rootLockAcquired").GetBoolean());
+        Assert.Equal(onlyReused ? 0 : 1, listed.GetProperty("acquiredCount").GetInt32());
+        if (earlier.HasValue)
+            Assert.True(Assert.Single(batches!, b => b.GetProperty("batchId").GetGuid() == earlier).GetProperty("rootLockAcquired").GetBoolean());
         long[] expected = onlyReused ? [] : [3L];
         Assert.Equal(expected, preview.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("documentId").GetInt64()));
         Assert.Equal(!onlyReused, preview.GetProperty("canRestore").GetBoolean());

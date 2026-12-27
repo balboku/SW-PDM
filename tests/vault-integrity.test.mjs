@@ -33,6 +33,29 @@ test('batch preview preserves exclusions and microsecond timestamps', () => {
   const value = preview(); assert.equal(isBatchPreview(value, 60, batchId, ' User '), true);
   assert.equal(value.items[0].lockTime, '2026-10-26T00:00:00.123456Z');
 });
+
+// Match SelectiveRestoreUsesOnlyNewLocks: the root supplies context, not necessarily a new lock.
+// Keep the legacy v4 missing-root rejection below. A batch ID is not authorization.
+const selectiveId = '11111111-1111-8111-8111-111111115230';
+const selectivePreview = items => ({
+  ...preview(), rootLockAcquired: false, batchId: selectiveId, items, restorableCount: items.length, canRestore: items.length > 0
+});
+test('child-only batch: preview the child even when the assembly was not checked out', () => {
+  const child = { ...preview().items[1], canRestore: true, reason: '可解除這次批次取得的鎖。' };
+  assert.equal(isBatchPreview(selectivePreview([child]), 60, selectiveId, 'User'), true);
+});
+test('all locks reused: a valid empty preview is not a failed request', () => {
+  assert.equal(isBatchPreview(selectivePreview([]), 60, selectiveId, 'User'), true);
+});
+test('selective preview must still match the actor, root, batch and item counts', () => {
+  const child = { ...preview().items[1], canRestore: true, reason: '可解除' };
+  const value = selectivePreview([child]);
+  for (const mismatch of [{ actor: 'Other' }, { rootDocumentId: 99 }, { batchId },
+    { rootLockAcquired: true }, { rootLockAcquired: 'false' }, { rootLockAcquired: undefined },
+    { items: [preview().items[0]] }, { items: [null] }, {items: [{...child, lockTime: 'invalid'}]}, {items: [{...child, versionId: 0}]}, { items: [child, child], restorableCount: 2 }, { restorableCount: 0 }, { canRestore: false }]) {
+    assert.equal(isBatchPreview({ ...value, ...mismatch }, 60, selectiveId, 'User'), false);
+  }
+});
 for (const [key, value] of [['scope', 'SingleDocument'], ['rootDocumentId', 59], ['actor', 'Other'], ['batchId', 'wrong'], ['restorableCount', 2], ['canRestore', false]]) {
   test('batch confirmation blocks stale or inconsistent ' + key, () => assert.equal(isBatchPreview({ ...preview(), [key]: value }, 60, batchId, 'User'), false));
 }

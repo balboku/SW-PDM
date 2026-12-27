@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { isAxiosError } from 'axios';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Filter, Loader2, Download, PackageOpen, Server, FileText, Archive, History, Link2, AlertCircle, AlertTriangle, RefreshCw, GitBranch, ArrowRight } from 'lucide-react';
 import { api, searchDocuments, downloadAssemblyZip, downloadVersion, getVersionThumbnailUrl, checkAssemblyUpdates, getDocumentRelations, getDocumentReferenceUpdates, getDocumentIntegrity } from '../lib/api';
 import { isVaultPage, changedOverrides } from '../lib/vault-model';
-import { DocumentIntegrityPanel } from '../components/DocumentIntegrityPanel';
+import { DocumentIntegrityPanel, type IntegrityData } from '../components/DocumentIntegrityPanel';
 import { BomTreeView } from '../components/BomTreeView';
 import { CheckOutModal } from '../components/CheckOutModal';
 import { WorkflowModal } from '../components/WorkflowModal';
@@ -12,6 +13,21 @@ import { CancelCheckoutModal } from '../components/CancelCheckoutModal';
 import { Modal, Drawer } from '../components/ui';
 import { Lock, Unlock, LogOut, LogIn } from 'lucide-react';
 
+type FileVersion = { versionId: number; versionNo: number; revisionLabel: string; createdAt: string;
+  originalFileName: string; changeReason: string; isCurrentVersion: boolean; isPackageVersion: boolean };
+type VaultDocument = {
+  documentId: number; documentType: string; currentVersionId: number; currentVersionNo: number; currentLifecycleState: string;
+  fileName: string; partName: string; drawingNumber: string; partNumber: string; revisionLabel: string; updatedAt: string;
+  referenceUpdateCount: number; affectedReferenceOccurrenceCount: number; missingReferenceCount: number;
+  checkedOutBy: string | null; checkedOutAt: string | null; versions?: FileVersion[];
+  propertySources?: Record<string, {source?: string; conflicts?: string[]}>;
+};
+type IdentityChange = { identityChangeId: number; oldPartNumber: string; newPartNumber: string;
+  changeReason: string; changedBy: string; sourceVersionId: number; targetVersionId: number };
+type PackageUpdate = { sourceVersionId: number; currentVersionId: number; originalFileName: string;
+  packageVersionNo: number; packageRevisionLabel: string; versions: FileVersion[] };
+type PackageProblem = { code?: string; detail?: string; issues?: {fileName: string; message: string}[] };
+
 interface VersionThumbnailProps {
   versionId?: number | null;
   className: string;
@@ -19,21 +35,17 @@ interface VersionThumbnailProps {
 }
 
 const VersionThumbnail: React.FC<VersionThumbnailProps> = ({ versionId, className, iconSize = 18 }) => {
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    setHasError(false);
-  }, [versionId]);
+  const [failedVersion, setFailedVersion] = useState<number>();
 
   return (
     <div className={`${className} shrink-0 overflow-hidden rounded-md border border-gray-800 bg-gray-900/70 flex items-center justify-center`}>
-      {versionId && !hasError ? (
+      {versionId && failedVersion !== versionId ? (
         <img
           src={getVersionThumbnailUrl(versionId)}
           alt=""
           className="h-full w-full object-contain"
           loading="lazy"
-          onError={() => setHasError(true)}
+          onError={() => setFailedVersion(versionId)}
         />
       ) : (
         <FileText size={iconSize} className="text-gray-600" />
@@ -46,6 +58,7 @@ interface RelatedDrawing {
   documentId: number;
   versionId: number;
   originalFileName: string;
+  depth?: number;
   matchMethod: 'DocumentId' | 'FilenameFallback' | string;
 }
 
@@ -135,8 +148,8 @@ const RelatedDrawingsPanel: React.FC<RelatedDrawingsPanelProps> = ({
 );
 
 interface IdentityChangePanelProps {
-  identityOrigin: any;
-  derivedDocuments: any[];
+  identityOrigin: IdentityChange | null;
+  derivedDocuments: IdentityChange[];
   onDownload: (versionId: number, fileName?: string) => void;
 }
 
@@ -357,10 +370,10 @@ const ReferenceUpdateWarning: React.FC<ReferenceUpdateWarningProps> = ({
 
 export default function Documents() {
   const [query, setQuery] = useState('');
-  const [documents, setDocuments] = useState<any[]>([]);
+  const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [documentLoadError, setDocumentLoadError] = useState('');
-  const [selectedDoc, setSelectedDoc] = useState<any>(null);
+  const [selectedDoc, setSelectedDoc] = useState<VaultDocument | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [downloadState, setDownloadState] = useState<{ versionId: number; fileName: string; status: 'loading' | 'success' | 'error' } | null>(null);
@@ -369,7 +382,7 @@ export default function Documents() {
   const [actionMessage, setActionMessage] = useState('');
   const [appliedFilters, setAppliedFilters] = useState({ query: '', type: 'All', status: 'All', integrity: 'All' });
   const [selectedIntegrity, setSelectedIntegrity] = useState('All');
-  const [integrityData, setIntegrityData] = useState<any>(null);
+  const [integrityData, setIntegrityData] = useState<IntegrityData | null>(null);
   const detailRequestId = useRef(0);
   const [isCheckOutModalOpen, setIsCheckOutModalOpen] = useState(false);
   const [isWorkflowOpen, setIsWorkflowOpen] = useState(false);
@@ -377,7 +390,7 @@ export default function Documents() {
   const [isUndoModalOpen, setIsUndoModalOpen] = useState(false);
   const [cancelActor, setCancelActor] = useState<string | undefined>();
   const [page, setPage] = useState(1);
-  const [pageInfo, setPageInfo] = useState<any>({ totalCount: 0, totalPages: 1, newerReferenceDocumentCount: 0, missingReferenceDocumentCount: 0, checkedOutCount: 0 });
+  const [pageInfo, setPageInfo] = useState({ totalCount: 0, totalPages: 1, newerReferenceDocumentCount: 0, missingReferenceDocumentCount: 0, checkedOutCount: 0 });
   const searchRequestId = useRef(0);
   const [isPackageBusy, setIsPackageBusy] = useState(false);
   const [legacyApi, setLegacyApi] = useState(false);
@@ -385,13 +398,14 @@ export default function Documents() {
   const [isPackageOptionsLoading, setIsPackageOptionsLoading] = useState(false);
   const packageTargetRef = useRef<number | null>(null);
   const packageErrorRef = useRef<HTMLDivElement>(null);
-  const [packAndGoUpdates, setPackAndGoUpdates] = useState<any[]>([]);
+  const [packAndGoUpdates, setPackAndGoUpdates] = useState<PackageUpdate[]>([]);
   const [packAndGoSelections, setPackAndGoSelections] = useState<Record<number, number>>({});
   const [packAndGoRelatedDrawings, setPackAndGoRelatedDrawings] = useState<RelatedDrawing[]>([]);
   const [packAndGoPreviewError, setPackAndGoPreviewError] = useState('');
-  const [packageProblem, setPackageProblem] = useState<any>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  const [packageProblem, setPackageProblem] = useState<PackageProblem | null>(null);
   const [includeDrawings, setIncludeDrawings] = useState(true);
-  const [relationData, setRelationData] = useState<any>(null);
+  const [relationData, setRelationData] = useState<(Pick<IdentityChangePanelProps, 'identityOrigin' | 'derivedDocuments'> & { references: RelatedDrawing[]; drawings: RelatedDrawing[] }) | null>(null);
   const [isRelationLoading, setIsRelationLoading] = useState(false);
   const [relationError, setRelationError] = useState('');
   const [referenceUpdateData, setReferenceUpdateData] = useState<ReferenceUpdateStatus | null>(null);
@@ -402,10 +416,10 @@ export default function Documents() {
   const [selectedStatus, setSelectedStatus] = useState('All');
   const selectedDocumentIdRef = useRef<number | null>(null);
 
-  const fetchDocuments = async (searchQuery = appliedFilters.query, type = appliedFilters.type, status = appliedFilters.status, targetPage = page, integrity = appliedFilters.integrity) => {
+  const loadPage = useCallback(async (searchQuery: string, type: string, status: string, targetPage: number, integrity: string) => {
     const requestId = ++searchRequestId.current;
-    // Retry the last submitted filters, even if that request failed. Draft text is not applied by paging.
     setAppliedFilters({ query: searchQuery, type, status, integrity });
+    setDocuments([]);
     setPage(targetPage);
     setIsLoading(true);
     setDocumentLoadError('');
@@ -427,11 +441,18 @@ export default function Documents() {
     } finally {
       if (requestId === searchRequestId.current) setIsLoading(false);
     }
+  }, []);
+
+  const fetchDocuments = (searchQuery = appliedFilters.query, type = appliedFilters.type, status = appliedFilters.status,
+      targetPage = page, integrity = appliedFilters.integrity) => {
+    if (searchQuery !== appliedFilters.query || type !== appliedFilters.type || status !== appliedFilters.status ||
+        integrity !== appliedFilters.integrity || targetPage !== page) closeDetails();
+    return loadPage(searchQuery, type, status, targetPage, integrity);
   };
 
   useEffect(() => {
-    fetchDocuments();
-  }, []);
+    void loadPage('', 'All', 'All', 1, 'All');
+  }, [loadPage]);
 
   useEffect(() => {
     if (packAndGoPreviewError) packageErrorRef.current?.scrollIntoView({ block: 'nearest' });
@@ -453,7 +474,7 @@ export default function Documents() {
   const handleDownload = async (versionId: number, fileName?: string) => {
     if (downloadState?.status === 'loading') return;
     const requestId = ++downloadRequestId.current;
-    const extension = ({ Part: '.sldprt', Assembly: '.sldasm', Drawing: '.slddrw' } as Record<string, string>)[selectedDoc?.documentType] || '';
+    const extension = ({ Part: '.sldprt', Assembly: '.sldasm', Drawing: '.slddrw' } as Record<string, string>)[selectedDoc?.documentType ?? ''] || '';
     const originalName = fileName || selectedDoc?.fileName || `version_${versionId}`;
     const fallbackFileName = fileName || /\.sld(prt|asm|drw)$/i.test(originalName) ? originalName : originalName + extension;
     setDownloadState({ versionId, fileName: fallbackFileName, status: 'loading' });
@@ -471,10 +492,10 @@ export default function Documents() {
     try {
       const data = await getDocumentRelations(documentId);
       if (selectedDocumentIdRef.current === documentId) setRelationData(data);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to load document relations', error);
       if (selectedDocumentIdRef.current === documentId) {
-        setRelationData(null); setRelationError(error.response?.data?.detail || error.message || '無法載入關聯資料');
+        setRelationData(null); setRelationError((isAxiosError(error) && error.response?.data?.detail) || '無法載入關聯資料');
       }
     } finally {
       if (selectedDocumentIdRef.current === documentId) setIsRelationLoading(false);
@@ -502,7 +523,7 @@ export default function Documents() {
     }
   };
 
-  const handleSelectDocument = async (doc: any) => {
+  const handleSelectDocument = async (doc: VaultDocument) => {
     const request = ++detailRequestId.current;
     setIntegrityData(null);
     selectedDocumentIdRef.current = doc.documentId;
@@ -526,7 +547,7 @@ export default function Documents() {
       if (evidence.documentId !== doc.documentId || evidence.evidenceLevel !== 'StoredSnapshot' || evidence.nativeFileChecked !== false ||
           !Array.isArray(evidence.references) || !Array.isArray(evidence.properties)) throw new Error('無法確認資料版本');
       setIntegrityData(evidence);
-      setSelectedDoc((current: any) => (
+      setSelectedDoc((current) => (
         current?.documentId === doc.documentId
           ? { ...doc, ...response.data, checkedOutBy: evidence.checkedOutBy, checkedOutAt: evidence.checkedOutAt,
               partName: evidence.propertySources?.partName?.value, propertySources: evidence.propertySources,
@@ -541,7 +562,7 @@ export default function Documents() {
     }
   };
 
-  const handlePackAndGoClick = async (versionId: number) => {
+  const handlePackAndGoClick = async (versionId: number, retry = false) => {
     packageTargetRef.current = versionId;
     setIsPackageOptionsLoading(true);
     setPackAndGoTarget(versionId);
@@ -550,14 +571,15 @@ export default function Documents() {
     setPackAndGoRelatedDrawings([]);
     setPackAndGoPreviewError('');
     setPackageProblem(null);
-    setIncludeDrawings(true);
+    setOptionsFailed(false);
+    if (!retry) setIncludeDrawings(true);
 
     try {
       const result = await checkAssemblyUpdates(versionId);
       if (packageTargetRef.current !== versionId) return;
-      const updates = Array.isArray(result?.updates) ? result.updates : [];
-      const drawings = Array.isArray(result?.relatedDrawings) ? result.relatedDrawings : [];
-      const selections = updates.reduce((acc: Record<number, number>, item: any) => {
+      if (!Array.isArray(result?.updates) || !Array.isArray(result.relatedDrawings)) throw new Error('Incomplete package options');
+      const { updates, relatedDrawings: drawings } = result;
+      const selections = updates.reduce((acc: Record<number, number>, item: PackageUpdate) => {
         const defaultVersionId = item.currentVersionId ?? item.versions?.[0]?.versionId ?? item.sourceVersionId;
         acc[item.sourceVersionId] = Number(defaultVersionId);
         return acc;
@@ -566,18 +588,18 @@ export default function Documents() {
       setPackAndGoUpdates(updates);
       setPackAndGoSelections(selections);
       setPackAndGoRelatedDrawings(drawings);
-    } catch (error: any) {
+    } catch (error) {
       if (packageTargetRef.current !== versionId) return;
       console.error('Failed to check package updates', error);
-      setIncludeDrawings(false);
-      setPackAndGoPreviewError(
-        error.response?.data?.detail || error.message || '無法載入 Pack & Go 預覽'
-      );
+      setOptionsFailed(true);
+      setPackAndGoPreviewError((isAxiosError(error) && error.response?.data?.detail) || '無法確認版本與工程圖範圍，請確認連線後重新載入。');
     } finally { if (packageTargetRef.current === versionId) setIsPackageOptionsLoading(false); }
   };
 
   const closePackAndGoModal = () => {
     packageTargetRef.current = null;
+    setOptionsFailed(false);
+    setPackageProblem(null);
     setIsPackageOptionsLoading(false);
     setPackAndGoTarget(null);
     setPackAndGoUpdates([]);
@@ -588,7 +610,7 @@ export default function Documents() {
   };
 
   const handlePackAndGoDownload = async (mode: 'original' | 'selected') => {
-    if (!packAndGoTarget || isPackageBusy || isPackageOptionsLoading) return;
+    if (!packAndGoTarget || optionsFailed || isPackageBusy || isPackageOptionsLoading) return;
     setIsPackageBusy(true);
     setPackAndGoPreviewError('');
     const overrides = mode === 'selected'
@@ -597,10 +619,10 @@ export default function Documents() {
     try {
       await downloadAssemblyZip(packAndGoTarget, false, overrides, includeDrawings);
       closePackAndGoModal();
-    } catch (error: any) {
-      let problem = error.response?.data;
-      if (error.response?.data instanceof Blob) {
-        try { problem = JSON.parse(await error.response.data.text()); } catch { problem = null; }
+    } catch (error) {
+      let problem = isAxiosError(error) ? error.response?.data : null;
+      if (problem instanceof Blob) {
+        try { problem = JSON.parse(await problem.text()); } catch { problem = null; }
       }
       setPackageProblem(problem);
       setPackAndGoPreviewError(problem?.detail || '套件尚未下載，請確認參照或重新選版後再試。');
@@ -609,7 +631,7 @@ export default function Documents() {
 
   const canPackAndGo = selectedDoc && ['Assembly', 'Drawing'].includes(selectedDoc.documentType);
   const versionHistory = Array.isArray(selectedDoc?.versions)
-    ? [...selectedDoc.versions].sort((a: any, b: any) => (b.versionNo ?? 0) - (a.versionNo ?? 0))
+    ? [...selectedDoc.versions].sort((a, b) => (b.versionNo ?? 0) - (a.versionNo ?? 0))
     : [];
   const referenceAlertDocuments = documents.filter((doc) => Number(doc.referenceUpdateCount) > 0);
   const referenceAlertOccurrenceCount = referenceAlertDocuments.reduce(
@@ -621,7 +643,7 @@ export default function Documents() {
     Number(Number(right.referenceUpdateCount) > 0) - Number(Number(left.referenceUpdateCount) > 0)
   ));
   const checkedOutDocumentCount = pageInfo.checkedOutCount;
-  const summaryValue = (value: number) => documentLoadError ? '—' : value;
+  const summaryValue = (value: number) => isLoading || documentLoadError ? '—' : value;
   const vaultSummaryMetrics = [
     { label: legacyApi ? '已載入（非全部）' : '全部結果', value: summaryValue(pageInfo.totalCount), icon: FileText, tone: 'text-slate-600', valueTone: 'text-slate-900' },
     { label: '缺失／待確認', value: legacyApi ? '未檢測' : summaryValue(pageInfo.missingReferenceDocumentCount), icon: AlertTriangle, tone: 'text-amber-600', valueTone: 'text-amber-700' },
@@ -682,7 +704,7 @@ export default function Documents() {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="搜尋檔名、品名、圖號、料號..."
+                  placeholder="檔名、品名、圖號、料號"
                   className="block w-full pl-10 pr-3 py-2 border border-gray-700 rounded-lg leading-5 bg-gray-800/50 text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] sm:text-sm transition-all"
                 />
               </div>
@@ -951,7 +973,7 @@ export default function Documents() {
               <p className="text-sm text-gray-300">品名：{selectedDoc.partName || '未填寫／待確認'}</p>
               {selectedDoc.propertySources && <details className="mt-2 text-xs text-gray-400">
                 <summary className="cursor-pointer">屬性來源與衝突</summary>
-                {Object.entries(selectedDoc.propertySources).map(([key, value]: [string, any]) => <p key={key} className="mt-2 break-words">
+                {Object.entries(selectedDoc.propertySources).map(([key, value]) => <p key={key} className="mt-2 break-words">
                   {({ partNumber: '品號', partName: '品名', revision: '版次', drawingNumber: '圖號' } as Record<string, string>)[key]}：
                   {value.conflicts?.length ? `有衝突 ${value.conflicts.join(' / ')}，請統一 CAD 屬性` : value.source || '未設定，請在 CAD 填寫'}
                 </p>)}
@@ -1078,7 +1100,7 @@ export default function Documents() {
                     <RelatedDrawingsPanel
                       isDrawing={selectedDoc.documentType === 'Drawing'}
                       drawings={selectedDoc.documentType === 'Drawing'
-                        ? (relationData?.references ?? []).filter((r: any) => r.depth === 1)
+                        ? (relationData?.references ?? []).filter((r) => r.depth === 1)
                         : (relationData?.drawings ?? [])}
                       isLoading={isRelationLoading}
                       error={relationError}
@@ -1109,7 +1131,7 @@ export default function Documents() {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {versionHistory.map((v: any) => (
+                        {versionHistory.map((v) => (
                           <div
                             key={v.versionId}
                             className="rounded-lg border border-gray-800 bg-gray-900/40 p-3 hover:bg-gray-800/50 transition-colors"
@@ -1169,42 +1191,44 @@ export default function Documents() {
         )}
       </div>
 
-      <CheckOutModal 
+      {selectedDoc && <React.Fragment key={selectedDoc.documentId}>
+      <CheckOutModal
         isOpen={isCheckOutModalOpen}
         onClose={() => setIsCheckOutModalOpen(false)}
-        documentId={selectedDoc?.documentId}
-        fileName={selectedDoc?.fileName}
+        documentId={selectedDoc.documentId}
+        fileName={selectedDoc.fileName}
         onSuccess={(checkedOutBy, result) => {
           setActionMessage(`出庫完成，由 ${checkedOutBy} 鎖定。${result?.batchId ? `本次新取得 ${result.acquiredCount} 份鎖、沿用 ${result.reusedLockCount} 份；可在「取消出庫」選擇本人批次復原。` : ''}下一步：下載圖檔，在 SolidWorks 修改並儲存後，再使用「修改後入庫」。`);
           setCancelActor(checkedOutBy);
-          setSelectedDoc((current: any) => current
+          setSelectedDoc((current) => current
             ? { ...current, checkedOutBy, checkedOutAt: new Date().toISOString() }
             : current);
-          void fetchDocuments(query);
+          void fetchDocuments();
           setIsCheckOutModalOpen(false);
         }}
       />
       {selectedDoc?.currentVersionId && <WorkflowModal isOpen={isWorkflowOpen} documentId={selectedDoc.documentId} versionId={selectedDoc.currentVersionId}
-        onClose={() => { setIsWorkflowOpen(false); void fetchDocuments(query); void handleSelectDocument(selectedDoc); }} />}
+        onClose={() => { setIsWorkflowOpen(false); void fetchDocuments(); void handleSelectDocument(selectedDoc); }} />}
       <CheckInModal 
         isOpen={isCheckInModalOpen}
         onClose={() => setIsCheckInModalOpen(false)}
         onRestore={(actor) => { setCancelActor(actor); setIsUndoModalOpen(true); }}
-        documentId={selectedDoc?.documentId}
-        fileName={selectedDoc?.fileName}
+        documentId={selectedDoc.documentId}
+        fileName={selectedDoc.fileName}
         onSuccess={() => {
-          void fetchDocuments(query);
+          void fetchDocuments();
           if (selectedDoc?.documentId) {
             void handleSelectDocument({ ...selectedDoc, checkedOutBy: null, checkedOutAt: null });
           }
           setIsCheckInModalOpen(false);
         }}
       />
-      <CancelCheckoutModal isOpen={isUndoModalOpen} documentId={selectedDoc?.documentId} fileName={selectedDoc?.fileName}
+      <CancelCheckoutModal isOpen={isUndoModalOpen} documentId={selectedDoc.documentId} fileName={selectedDoc.fileName}
         initialActor={cancelActor} onClose={() => { setIsUndoModalOpen(false); setCancelActor(undefined); }} onSuccess={() => {
           void fetchDocuments();
           if (selectedDoc) void handleSelectDocument(selectedDoc);
         }} />
+      </React.Fragment>}
       <Modal
         isOpen={packAndGoTarget !== null}
         onClose={() => !isPackageBusy && closePackAndGoModal()}
@@ -1218,15 +1242,17 @@ export default function Documents() {
 
           {packAndGoPreviewError && (
             <div ref={packageErrorRef} className="break-all rounded border border-red-900/40 bg-red-950/20 p-3 text-xs text-red-300" role="alert">
-              <p className="font-medium">套件尚未建立；請修正參照或調整版本／工程圖範圍後重試。</p>
+              <p className="font-medium">{optionsFailed ? '套件範圍尚未載入，暫不能下載。' : '套件尚未建立；請修正參照或調整版本／工程圖範圍後重試。'}</p>
+              {optionsFailed && packAndGoTarget && <button type="button" className="mt-2 rounded border px-3 py-2" onClick={() => void handlePackAndGoClick(packAndGoTarget, true)}>重新載入套件範圍</button>}
               <p className="mt-1 text-red-400">{packAndGoPreviewError}</p>
               {packageProblem?.code && <details className="mt-2"><summary className="cursor-pointer">查看受影響檔案與錯誤碼</summary>
                 <p className="mt-2">{packageProblem.code}</p>
-                {Array.isArray(packageProblem.issues) && packageProblem.issues.map((issue: any, index: number) => <p key={index} className="mt-1 break-words">{issue.fileName}：{issue.message}</p>)}
+                {Array.isArray(packageProblem.issues) && packageProblem.issues.map((issue, index: number) => <p key={index} className="mt-1 break-words">{issue.fileName}：{issue.message}</p>)}
               </details>}
             </div>
           )}
 
+          {!optionsFailed && !isPackageOptionsLoading && <>
           <label className={`block rounded-lg border p-3 ${
             isPackageBusy
               ? 'cursor-not-allowed border-gray-800 bg-gray-900/40 opacity-60'
@@ -1296,7 +1322,7 @@ export default function Documents() {
               </div>
 
               <div className="max-h-72 space-y-3 overflow-auto pr-1">
-                {packAndGoUpdates.map((item: any) => (
+                {packAndGoUpdates.map((item) => (
                   <div key={item.sourceVersionId} className="rounded-md border border-gray-800 bg-gray-900/70 p-3">
                     <div className="mb-2 min-w-0">
                       <p className="truncate text-sm font-medium text-gray-100">{item.originalFileName}</p>
@@ -1314,7 +1340,7 @@ export default function Documents() {
                       })); }}
                       className="w-full rounded-md border border-gray-800 bg-gray-800 px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#D4AF37]"
                     >
-                      {(item.versions || []).map((version: any) => (
+                      {(item.versions || []).map((version) => (
                         <option key={version.versionId} value={version.versionId}>
                           Ver. {version.versionNo} / Rev. {version.revisionLabel || '-'}
                           {version.isCurrentVersion ? ' (目前最新版)' : ''}
@@ -1342,6 +1368,7 @@ export default function Documents() {
             )}
 
           </div>
+          </>}
         </div>
       </Modal>
     </div>

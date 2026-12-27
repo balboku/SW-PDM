@@ -83,7 +83,7 @@ public sealed class CheckoutBatchService(PdmDbContext db, IPdmRepository reposit
         string normalized = actor.ToLowerInvariant();
         return await db.CheckoutBatches.AsNoTracking().Where(b => b.RootDocumentId == documentId && b.Actor.ToLower() == normalized)
             .OrderByDescending(b => b.CreatedAt).ThenBy(b => b.BatchId)
-            .Select(b => new { b.BatchId, b.RootDocumentId, b.Actor, b.CreatedAt, AcquiredCount = b.Items.Count,
+            .Select(b => new { b.BatchId, b.RootDocumentId, b.Actor, b.CreatedAt, RootLockAcquired = !IsRootlessBatchId(b.BatchId), AcquiredCount = b.Items.Count,
                 RestoredCount = b.Items.Count(i => i.RestoredAt.HasValue) }).ToArrayAsync(ct);
     }
 
@@ -95,6 +95,7 @@ public sealed class CheckoutBatchService(PdmDbContext db, IPdmRepository reposit
         var docs = await db.Documents.AsNoTracking().Where(d => ids.Contains(d.DocumentId)).ToDictionaryAsync(d => d.DocumentId, ct);
         var items = batch.Items.OrderBy(i => i.DocumentId).Select(i => Evaluate(i, docs.GetValueOrDefault(i.DocumentId), actor)).ToArray();
         return new { Scope = "CheckoutBatch", batch.BatchId, batch.RootDocumentId, Actor = actor,
+            RootLockAcquired = !IsRootlessBatchId(batch.BatchId),
             CanRestore = items.Any(i => i.CanRestore), RestorableCount = items.Count(i => i.CanRestore), Items = items };
     }
 

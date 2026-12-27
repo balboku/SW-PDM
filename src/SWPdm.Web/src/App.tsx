@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { Layout } from './components/ui';
 import Dashboard from './pages/Dashboard';
@@ -33,7 +33,7 @@ const Sidebar = () => {
   );
 };
 
-const MenuLink = ({ to, icon, label, active }: any) => {
+const MenuLink = ({ to, icon, label, active }: {to: string; icon: ReactNode; label: string; active: boolean}) => {
   return (
     <Link
       to={to}

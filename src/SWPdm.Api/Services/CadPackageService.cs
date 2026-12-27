@@ -23,8 +23,15 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
     public const int MaxFiles = 1000;
     public const long MaxBytes = 512L * 1024 * 1024;
 
+    internal sealed record Bundle(byte[] Zip, WorkflowFile[] Files, long ExpandedLength);
+
     public async Task<byte[]> BuildAsync(long rootVersionId, bool useLatest = false, string[]? versionOverrides = null,
-        bool includeDrawings = false, CancellationToken cancellationToken = default, long[]? additionalRootVersionIds = null)
+        bool includeDrawings = false, CancellationToken cancellationToken = default, long[]? additionalRootVersionIds = null) =>
+        (await BuildPackageAsync(rootVersionId, useLatest, versionOverrides, includeDrawings, cancellationToken,
+            additionalRootVersionIds ?? [], null)).Zip;
+
+    internal async Task<Bundle> BuildPackageAsync(long rootVersionId, bool useLatest, string[]? versionOverrides,
+        bool includeDrawings, CancellationToken cancellationToken, long[] additionalRootVersionIds, WorkflowBaseline? baseline)
     {
         if (rootVersionId <= 0) throw new ArgumentException("請選擇有效的根圖檔版本。");
         var overrides = new Dictionary<long, long>();
@@ -45,7 +52,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                     ? IsolationLevel.Serializable : IsolationLevel.RepeatableRead, cancellationToken);
             if (db.Database.IsNpgsql()) await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
             var builder = new Builder(db, storage, cad, workspace, useLatest, overrides, includeDrawings, cancellationToken);
-            return await builder.Build(rootVersionId, additionalRootVersionIds ?? []);
+            return await builder.Build(rootVersionId, additionalRootVersionIds, baseline);
             // Disposing rolls back the read-only transaction; never SaveChanges/Migrate/EnsureCreated here.
         }
         catch (OperationCanceledException) { throw; }
@@ -89,7 +96,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
         private long totalBytes;
         private string work = Path.Combine(workspace, "work");
 
-        public async Task<byte[]> Build(long requestedRoot, long[] additionalRoots)
+        public async Task<Bundle> Build(long requestedRoot, long[] additionalRoots, WorkflowBaseline? baseline)
         {
             foreach (var item in overrides)
                 if ((await Version(item.Key)).DocumentId != (await Version(item.Value)).DocumentId)
@@ -209,22 +216,17 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                 outputBytes += length;
                 node.OutputHash = await Hash(Path.Combine(work, node.Name));
             }
+            var files = nodes.Values.OrderBy(n => n.Version.VersionId).Select(n => new WorkflowFile(
+                n.Version.DocumentId, n.Version.VersionId, n.Version.VersionNo, n.Version.RevisionLabel,
+                n.Version.Document.DocumentType, n.Name, n.SourceHash, n.OutputHash,
+                n.Bindings.Select(b => new WorkflowDependency(b.Target, nodes[b.Target].Name,
+                    b.Configuration, b.ParentConfiguration, b.Purpose.ToString(), b.Suppressed)).Distinct().ToArray(),
+                n.Inspection!.Configurations.ToArray(), n.Inspection.References.Count(r => r.IsVirtual == true),
+                n.Version.Document.CurrentVersionId, n.BomHash)).ToArray();
             var manifest = new
             {
                 schemaVersion = 1, requestedRootVersionId = requestedRoot, selectedRootVersionId = selectedRoot,
-                rootFile = nodes[selectedRoot].Name, useLatest = latest, includeDrawings = drawings,
-                files = nodes.Values.OrderBy(n => n.Version.VersionId).Select(n => new
-                {
-                    n.Version.DocumentId, n.Version.VersionId, n.Version.VersionNo, n.Version.RevisionLabel,
-                    n.Version.Document.CurrentVersionId,
-                    documentType = n.Version.Document.DocumentType, fileName = n.Name,
-                    sourceSha256 = n.SourceHash, packageSha256 = n.OutputHash,
-                    bomSha256 = n.BomHash,
-                    configurations = n.Inspection!.Configurations,
-                    dependencies = n.Bindings.Select(b => new { versionId = b.Target, fileName = nodes[b.Target].Name,
-                        configuration = b.Configuration, parentConfiguration = b.ParentConfiguration, purpose = b.Purpose.ToString(), suppressed = b.Suppressed }).Distinct(),
-                    virtualReferenceCount = n.Inspection!.References.Count(r => r.IsVirtual == true)
-                })
+                rootFile = nodes[selectedRoot].Name, useLatest = latest, includeDrawings = drawings, files
             };
             await using var buffer = new MemoryStream();
             using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -236,12 +238,19 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                     await using var output = entry.Open(); await using var input = File.OpenRead(Path.Combine(work, node.Name));
                     await input.CopyToAsync(output, ct);
                 }
-                var manifestEntry = zip.CreateEntry("manifest.json");
-                await using var stream = manifestEntry.Open();
-                await JsonSerializer.SerializeAsync(stream, manifest, new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
+                async Task WriteMetadata(string name, object metadata)
+                {
+                    var bytes = JsonSerializer.SerializeToUtf8Bytes(metadata, PackageWorkflowService.Json);
+                    outputBytes += bytes.Length;
+                    await using var stream = zip.CreateEntry(name).Open();
+                    await stream.WriteAsync(bytes, ct);
+                }
+                await WriteMetadata("manifest.json", manifest);
+                if (baseline != null)
+                    await WriteMetadata("baseline.json", new { schemaVersion = 1, baseline.Token, baseline.ExpiresAt });
             }
             if (buffer.Length > MaxBytes + 1024 * 1024) throw Error("PACKAGE_LIMIT", "套件超過單次下載限制，請縮小範圍。");
-            return buffer.ToArray();
+            return new Bundle(buffer.ToArray(), files, outputBytes);
         }
 
         private ICadPackageSession OpenSession()
@@ -282,24 +291,49 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
             if (!string.IsNullOrWhiteSpace(version.SourceFilePath)) Alias(Normalize(version.SourceFilePath), target);
             return target;
         }
+        private async Task Prefetch(IEnumerable<long> ids)
+        {
+            var missing = ids.Distinct().Where(id => !versions.ContainsKey(id)).ToArray();
+            if (missing.Length == 0) return;
+            var loaded = await db.DocumentVersions.AsNoTracking().Include(v => v.Document)
+                .Where(v => missing.Contains(v.VersionId)).ToArrayAsync(ct);
+            foreach (var version in loaded) versions[version.VersionId] = version;
+            // Unresolved IDs are still checked by Add/Version in the original traversal order.
+        }
+
         private async Task Expand()
         {
             bool repeat;
             do
             {
-                while (nodes.Values.FirstOrDefault(n => !n.Expanded) is { } node)
+                while (nodes.Values.Any(n => !n.Expanded))
                 {
-                    node.Expanded = true;
-                    var rows = await db.BomOccurrences.AsNoTracking().Where(b => b.ParentVersionId == node.Version.VersionId).ToListAsync(ct);
-                    node.BomHash = WorkflowTickets.BomHash(rows);
-                    foreach (var row in rows.Where(r => !r.IsVirtual))
+                    var layer = nodes.Values.Where(n => !n.Expanded).ToArray();
+                    var parents = layer.Select(n => n.Version.VersionId).ToArray();
+                    var occurrences = await db.BomOccurrences.AsNoTracking()
+                        .Where(b => parents.Contains(b.ParentVersionId)).ToArrayAsync(ct);
+                    var byParent = occurrences.ToLookup(b => b.ParentVersionId);
+                    var children = occurrences.Where(b => !b.IsVirtual && b.ChildVersionId.HasValue && b.ReferenceStatus == "Resolved")
+                        .Select(b => b.ChildVersionId!.Value).Distinct().ToArray();
+                    await Prefetch(children.Concat(children.Where(overrides.ContainsKey).Select(id => overrides[id])));
+                    if (latest)
+                        await Prefetch(children.Where(versions.ContainsKey).Select(id => versions[id].Document.CurrentVersionId)
+                            .OfType<long>());
+                    foreach (var node in layer)
                     {
-                        if (row.ChildVersionId == null || row.ReferenceStatus != "Resolved")
-                            throw Error("PACKAGE_BOM_UNRESOLVED", "所選版本仍有未解析或缺失的BOM，請先確認。", node);
-                        if (string.IsNullOrWhiteSpace(row.SourceReferencePath)) throw Error("PACKAGE_BOM_MISMATCH", "BOM缺少原始參照證據。", node);
-                        long target = await Add(row.ChildVersionId.Value);
-                        string source = Normalize(row.SourceReferencePath, node.Version.SourceFilePath);
-                        node.Bom.Add((row, target, source)); Alias(source, target);
+                        ct.ThrowIfCancellationRequested();
+                        node.Expanded = true;
+                        var rows = byParent[node.Version.VersionId];
+                        node.BomHash = WorkflowTickets.BomHash(rows);
+                        foreach (var row in rows.Where(r => !r.IsVirtual))
+                        {
+                            if (row.ChildVersionId == null || row.ReferenceStatus != "Resolved")
+                                throw Error("PACKAGE_BOM_UNRESOLVED", "所選版本仍有未解析或缺失的BOM，請先確認。", node);
+                            if (string.IsNullOrWhiteSpace(row.SourceReferencePath)) throw Error("PACKAGE_BOM_MISMATCH", "BOM缺少原始參照證據。", node);
+                            long target = await Add(row.ChildVersionId.Value);
+                            string source = Normalize(row.SourceReferencePath, node.Version.SourceFilePath);
+                            node.Bom.Add((row, target, source)); Alias(source, target);
+                        }
                     }
                 }
                 repeat = false;

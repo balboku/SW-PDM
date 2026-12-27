@@ -1,26 +1,31 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { isAxiosError } from 'axios';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Button } from './ui';
 import { getCancelCheckoutPreview, getCheckoutBatches, getBatchCheckoutPreview, undoCheckOutDocument } from '../lib/api';
-import { isBatchId, isBatchPreview } from '../lib/vault-model';
+import { type BatchPreview, isBatchId, isBatchPreview } from '../lib/vault-model';
 
+type SinglePreview = { scope: 'SingleDocument'; actor: string; canRestore: boolean; checkedOutAt: string;
+  currentVersionId: number; checkedOutBy: string; reason: string };
+type BatchRow = { batchId: string; createdAt: string; acquiredCount: number; restoredCount: number };
 type Props = { isOpen: boolean; documentId: number; fileName: string; initialActor?: string;
   onClose: () => void; onSuccess: () => void };
 
 export const CancelCheckoutModal: React.FC<Props> = ({ isOpen, documentId, fileName, initialActor, onClose, onSuccess }) => {
   const [actor, setActor] = useState(initialActor || 'User');
   const [mode, setMode] = useState<'single' | 'batch'>('single');
-  const [batches, setBatches] = useState<any[] | null>(null);
+  const [batches, setBatches] = useState<BatchRow[] | null>(null);
   const [batchId, setBatchId] = useState('');
-  const [preview, setPreview] = useState<any>(null);
+  const [preview, setPreview] = useState<SinglePreview | BatchPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState('');
-  const [complete, setComplete] = useState<any>(null);
+  const [complete, setComplete] = useState<{restoredCount: number; skipped?: BatchPreview["items"]} | null>(null);
   const requestId = useRef(0);
+  const invalidateRequests = () => { requestId.current++; };
   const invalidate = () => { requestId.current++; setPreview(null); setError(''); setLoading(false); };
 
-  const load = async (requestedActor = actor, requestedMode = mode, selectedBatch = batchId) => {
+  const load = useCallback(async (requestedActor: string, requestedMode: 'single' | 'batch', selectedBatch: string) => {
     if (!requestedActor.trim() || (requestedMode === 'batch' && !isBatchId(selectedBatch))) return;
     const request = ++requestId.current;
     setLoading(true); setError(''); setPreview(null);
@@ -37,14 +42,15 @@ export const CancelCheckoutModal: React.FC<Props> = ({ isOpen, documentId, fileN
     } catch {
       if (requestId.current === request) setError('出庫狀態尚未確認，請重新檢查。若持續失敗，請確認服務版本或操作人；未解除任何鎖。');
     } finally { if (requestId.current === request) setLoading(false); }
-  };
+  }, [documentId]);
   const loadBatches = async () => {
     const request = ++requestId.current;
     setLoading(true); setPreview(null); setBatches(null); setBatchId(''); setError('');
     try {
       const result = await getCheckoutBatches(documentId, actor.trim());
       if (!Array.isArray(result) || !result.every(b => isBatchId(b.batchId) && b.rootDocumentId === documentId &&
-          b.actor?.toLowerCase() === actor.trim().toLowerCase() && Number.isSafeInteger(b.acquiredCount) && b.acquiredCount > 0))
+          b.actor?.toLowerCase() === actor.trim().toLowerCase() && Number.isSafeInteger(b.acquiredCount) &&
+          (b.acquiredCount > 0 || (b.acquiredCount === 0 && b.rootLockAcquired === false))))
         throw new Error('Invalid batch list');
       if (requestId.current === request) setBatches(result);
     } catch { if (requestId.current === request) setError('批次清單尚未載入，請重新載入；不會自動推測或改用其他批次。'); }
@@ -56,25 +62,26 @@ export const CancelCheckoutModal: React.FC<Props> = ({ isOpen, documentId, fileN
       setActor(nextActor); setMode('single'); setBatches(null); setBatchId(''); setComplete(null);
       void load(nextActor, 'single', '');
     }
-    return () => { requestId.current++; };
-  }, [isOpen, documentId, initialActor]);
+    return invalidateRequests;
+  }, [isOpen, initialActor, load]);
 
   const confirm = async () => {
     if (!preview?.canRestore || preview.actor !== actor.trim() || loading || busyRef.current || error ||
-        (mode === 'batch' && !isBatchPreview(preview, documentId, batchId, actor))) return;
+        (mode === 'batch') !== (preview.scope === 'CheckoutBatch') ||
+        (preview.scope === 'CheckoutBatch' && !isBatchPreview(preview, documentId, batchId, actor))) return;
     busyRef.current = true; setBusy(true); setError('');
     try {
       // Keep the exact microsecond timestamp for single-document requests.
-      const request = mode === 'single'
+      const request = preview.scope === 'SingleDocument'
         ? { actor: preview.actor, expectedLockTime: preview.checkedOutAt, expectedVersionId: preview.currentVersionId, includeBatch: false as const }
         : { actor: preview.actor, includeBatch: true as const, batchId: preview.batchId };
       const result = await undoCheckOutDocument(documentId, request);
       if (result?.scope !== preview.scope || !Number.isSafeInteger(result.restoredCount) || result.restoredCount < 0 ||
           (mode === 'batch' && (result.batchId !== batchId || !Array.isArray(result.skipped)))) throw new Error('Unknown result');
       setComplete(result); setPreview(null); onSuccess();
-    } catch (failure: any) {
+    } catch (failure) {
       setPreview(null);
-      setError(failure.response?.data?.code === 'LOCK_CHANGED'
+      setError(isAxiosError(failure) && failure.response?.data?.code === 'LOCK_CHANGED'
         ? '鎖定或版本已改變，未解除鎖定。請重新檢查，再決定是否取消。'
         : '取消出庫未確認完成，請重新檢查狀態後再試；不要直接重複送出。');
     } finally { busyRef.current = false; setBusy(false); }
@@ -114,7 +121,7 @@ export const CancelCheckoutModal: React.FC<Props> = ({ isOpen, documentId, fileN
               </select>
             </> : <p role="status">沒有可辨識的本人批次。請改用「只解除這份圖檔」；舊出庫不會推算為新批次。</p>)}
           </>}
-          <Button variant="secondary" disabled={loading || busy || !actor.trim() || (mode === 'batch' && !batchId)} onClick={() => load()}>
+          <Button variant="secondary" disabled={loading || busy || !actor.trim() || (mode === 'batch' && !batchId)} onClick={() => load(actor, mode, batchId)}>
             重新檢查出庫狀態
           </Button>
         </div>
@@ -123,19 +130,20 @@ export const CancelCheckoutModal: React.FC<Props> = ({ isOpen, documentId, fileN
       {error && <div role="alert" className="rounded border border-red-700 p-3 text-red-200">{error}</div>}
       {complete ? <div role="status" className="space-y-3">
         <p className="text-green-300">{complete.restoredCount > 0 ? '已解除 ' + complete.restoredCount + ' 份圖檔的鎖定。' : '這次沒有解除任何鎖；請重新查看狀態。'}未列入解除的圖檔保持原狀。</p>
-        {(complete.skipped || []).map((item: any) => <p key={item.documentId} className="break-words text-amber-200">保留 {item.fileName}：{item.reason}</p>)}
+        {(complete.skipped || []).map((item) => <p key={item.documentId} className="break-words text-amber-200">保留 {item.fileName}：{item.reason}</p>)}
         <Button onClick={onClose}>返回圖檔中心</Button>
       </div> : <>
         {preview && <div role="status" className="space-y-2 rounded border border-gray-600 p-3">
-          {mode === 'single' ? <>
+          {preview.scope === 'SingleDocument' ? <>
             <p>{preview.reason}</p>
             {preview.checkedOutBy && <p className="break-all">目前出庫人：{preview.checkedOutBy}</p>}
             {preview.canRestore && <p>本次確認範圍：1 份圖檔，不包含其他關聯檔。</p>}
           </> : <>
             <p className="font-semibold">可解除 {preview.restorableCount} 份；保留 {preview.items.length - preview.restorableCount} 份。</p>
-            {!preview.canRestore && <p>沒有符合條件的鎖，不需再次復原；可返回或改選批次。</p>}
+            {!preview.items.length && <p>本次均沿用原有鎖，沒有新鎖需要解除。</p>}
+            {!preview.canRestore && preview.items.length > 0 && <p>沒有符合條件的鎖，不需再次復原；可返回或改選批次。</p>}
             <ul className="max-h-56 space-y-2 overflow-y-auto overscroll-contain">
-              {preview.items.map((item: any) => <li key={item.documentId} className="break-words rounded border border-gray-700 p-2">
+              {preview.items.map((item) => <li key={item.documentId} className="break-words rounded border border-gray-700 p-2">
                 <p className="font-medium">{item.canRestore ? '將解除：' : '將保留：'}{item.fileName}</p><p className="mt-1 text-xs text-gray-400">{item.reason}</p>
               </li>)}
             </ul>
@@ -148,7 +156,7 @@ export const CancelCheckoutModal: React.FC<Props> = ({ isOpen, documentId, fileN
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="secondary" disabled={busy} onClick={onClose}>返回，不解除</Button>
           <Button disabled={loading || busy || !preview?.canRestore || preview?.actor !== actor.trim() || Boolean(error)} onClick={confirm}>
-            {busy ? '正在解除…' : mode === 'single' ? '確認解除這份圖檔' : '確認解除 ' + (preview?.restorableCount || 0) + ' 份圖檔'}
+            {busy ? '正在解除…' : mode === 'single' ? '確認解除這份圖檔' : '確認解除 ' + (preview?.scope === 'CheckoutBatch' ? preview.restorableCount : 0) + ' 份圖檔'}
           </Button>
         </div>
       </>}

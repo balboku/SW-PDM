@@ -1,3 +1,5 @@
+import { cadFileError, cadRequestError } from '../lib/cad-input';
+import { rootReceipt, type IngestResult } from '../lib/ingest-outcome';
 import React, { useState } from 'react';
 import { UploadCloud, CheckCircle, AlertCircle, RefreshCw, AlertTriangle, SearchCheck, File as FileIcon, FolderOpen } from 'lucide-react';
 import { Card, Button } from '../components/ui';
@@ -39,7 +41,8 @@ export default function UploadPage() {
   const [uploadMode, setUploadMode] = useState<'single' | 'batch'>('single');
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<'idle' | 'uploading' | 'parsing' | 'processing' | 'success' | 'error'>('idle');
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<IngestResult | null>(null);
+  const receipt = rootReceipt(result);
   const [parseResult, setParseResult] = useState<ParseResult | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [cachedLocalPath, setCachedLocalPath] = useState<string | null>(null);
@@ -105,11 +108,12 @@ export default function UploadPage() {
   };
 
   const handleFileSelected = (selectedFile: File | null) => {
-    setFile(selectedFile);
-    setStatus('idle');
+    const problem = selectedFile && cadFileError(selectedFile);
+    setFile(problem ? null : selectedFile);
+    setStatus(problem ? 'error' : 'idle');
     setResult(null);
     setParseResult(null);
-    setErrorMessage('');
+    setErrorMessage(problem || '');
     setCachedLocalPath(null);
   };
 
@@ -149,15 +153,15 @@ export default function UploadPage() {
       const response = await parseSolidWorksFile(serverLocalPath);
       setParseResult(response);
       setStatus('idle');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setStatus('error');
-      setErrorMessage(err.response?.data?.detail || err.message || '解析 CAD 屬性時發生錯誤');
+      setErrorMessage(cadRequestError(err, '解析 CAD 屬性時發生錯誤'));
     }
   };
 
   const handleSubmit = async () => {
-    if (!file) return;
+    if (!file || !userName.trim()) return;
 
     try {
       setStatus('uploading');
@@ -168,14 +172,14 @@ export default function UploadPage() {
       setStatus('processing');
       const lowerFileName = file.name.toLowerCase();
       const shouldIngestReferences = lowerFileName.endsWith('.sldasm') || lowerFileName.endsWith('.slddrw');
-      const ingestRes = await ingestCad(serverLocalPath, shouldIngestReferences, userName);
+      const ingestRes = await ingestCad(serverLocalPath, shouldIngestReferences, userName.trim());
 
       setResult(ingestRes);
       setStatus('success');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setStatus('error');
-      setErrorMessage(err.response?.data?.detail || err.message || '上傳或入庫時發生錯誤');
+      setErrorMessage(cadRequestError(err, '上傳或入庫時發生錯誤'));
     }
   };
 
@@ -244,13 +248,16 @@ export default function UploadPage() {
       <Card className="p-4 sm:p-8">
         {status === 'success' ? (
           <div className="py-12 text-center">
-            <CheckCircle className="mx-auto mb-4 h-16 w-16 text-green-500" />
-            <h2 className="mb-2 text-2xl font-semibold">入庫完成</h2>
-            <p className="mb-6 text-gray-600">
-              料號：<span className="font-bold">{result?.files?.[0]?.partNumber || result?.Files?.[0]?.PartNumber || 'N/A'}</span>
-              <br />
-              檔案已完成解析並寫入資料庫。
-            </p>
+            {receipt.outcome === 'Unknown' ? <div role="alert" className="mb-6 text-amber-800">
+              <h2 className="text-xl font-semibold">無法確認入庫結果</h2>
+              <p>請到圖檔中心核對根文件版本及鎖定狀態，確認前請勿重複送出。</p>
+            </div> : <div role="status">
+              <CheckCircle className="mx-auto mb-4 h-16 w-16 text-green-500" />
+              <h2 className="mb-2 text-2xl font-semibold">{receipt.outcome === 'Reused' ? '根文件沿用原版本' : '入庫完成'}</h2>
+              <p className="mb-6 break-all text-gray-600">根文件料號：<strong>{receipt.partNumber}</strong><br />
+                {receipt.outcome === 'Reused' ? '根文件未建立新版。若原有出庫鎖，請至圖檔中心確認。' : '根文件已寫入新版本。'}
+              </p>
+            </div>}
             <Link to="/documents" className="mr-3 inline-block rounded-md bg-gray-900 px-4 py-2 text-sm text-white">前往圖檔中心</Link>
             <Button onClick={resetForm} variant="secondary">繼續匯入</Button>
           </div>
@@ -274,7 +281,8 @@ export default function UploadPage() {
           <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="ingest-user" className="block text-sm font-medium text-gray-700 mb-1">上傳/入庫人員</label>
+                <label htmlFor="ingest-user" className="block text-sm font-medium text-gray-700 mb-1">上傳/入庫人員（入庫必填）</label>
+                {!userName.trim() && <p className="text-sm text-amber-800">請填寫入庫人員後再直接入庫。</p>}
                 <input 
                   id="ingest-user"
                   type="text" 
@@ -297,7 +305,7 @@ export default function UploadPage() {
                 className="hidden"
                 id="file-upload"
                 accept=".SLDPRT,.sldprt,.SLDASM,.sldasm,.SLDDRW,.slddrw"
-                onChange={(e) => handleFileSelected(e.target.files ? e.target.files[0] : null)}
+                onChange={e => { handleFileSelected(e.target.files?.[0] ?? null); e.currentTarget.value = ''; }}
               />
               <label htmlFor="file-upload" className="flex cursor-pointer flex-col items-center">
                 <UploadCloud className="mb-4 h-12 w-12 text-gray-400" />
@@ -317,7 +325,7 @@ export default function UploadPage() {
                 <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
                 <div>
                   <h3 className="font-medium">尚未完成，請確認檔案後重試，或重新選擇 CAD 檔案。</h3>
-                  <details className="mt-2 text-sm"><summary className="cursor-pointer">查看失敗原因</summary><p className="mt-1 break-all">{errorMessage}</p></details>
+                  <p className="mt-2 break-all text-sm">{errorMessage}</p>
                 </div>
               </div>
             )}
@@ -328,7 +336,7 @@ export default function UploadPage() {
                   <SearchCheck className="mr-2 h-4 w-4" />
                   先解析屬性
                 </Button>
-                <Button onClick={handleSubmit} className="w-full sm:w-auto">
+                <Button disabled={!userName.trim()} onClick={handleSubmit} className="w-full sm:w-auto">
                   直接入庫
                 </Button>
               </div>

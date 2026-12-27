@@ -25,7 +25,7 @@ public sealed class CheckoutBatchTests
         string before = await Snapshot(h);
         var result = await h.Client.GetFromJsonAsync<JsonElement>("/api/documents/1/checkout-references");
         var references = result.GetProperty("references").EnumerateArray().ToArray();
-        var oldChild = Assert.Single(references.Where(x => x.GetProperty("documentId").GetInt64() == 2));
+        var oldChild = Assert.Single(references, x => x.GetProperty("documentId").GetInt64() == 2);
         Assert.Equal("User", oldChild.GetProperty("checkedOutBy").GetString());
         Assert.Equal(h.LockTime, oldChild.GetProperty("checkedOutAt").GetDateTimeOffset());
         Assert.Equal(new long[] { 4, 7 }, result.GetProperty("drawings").EnumerateArray().Select(x => x.GetProperty("documentId").GetInt64()).Order());

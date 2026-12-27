@@ -115,6 +115,16 @@ public sealed partial class PackageTests
         await using var h = await Fixture(); string before = await Snapshot(h);
         var plan = await WorkflowPlan(h, 4); string token = plan.GetProperty("token").GetString()!;
         byte[] first = await WorkflowDownload(h, token), second = await WorkflowDownload(h, token);
+        using (var zip = new ZipArchive(new MemoryStream(first), ZipArchiveMode.Read))
+        {
+            var entry = Assert.Single(zip.Entries, e => e.FullName == "baseline.json");
+            using var baseline = await JsonDocument.ParseAsync(entry.Open());
+            Assert.Equal(token, baseline.RootElement.GetProperty("token").GetString());
+            Assert.Equal(plan.GetProperty("expiresAt").GetDateTimeOffset(), baseline.RootElement.GetProperty("expiresAt").GetDateTimeOffset());
+            var files = (await Manifest(zip)).GetProperty("files");
+            Assert.Equal(plan.GetProperty("files").EnumerateArray().Select(f => f.GetProperty("file").GetRawText()),
+                files.EnumerateArray().Select(f => f.GetRawText()));
+        }
         Assert.Equal(first, second); Assert.Equal(4, plan.GetProperty("files").GetArrayLength());
         Assert.Equal(before, await Snapshot(h));
         await h.WithDb(async db => { var v = await db.DocumentVersions.FindAsync(2L); await File.AppendAllTextAsync(Path.Combine(h.Vault, v!.StorageFileId), "changed"); });

@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Database, Server, RefreshCw, AlertCircle, UploadCloud, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card, Button } from '../components/ui';
 import { getSystemStatus, getDatabaseStatus } from '../lib/api';
 
 export default function Dashboard() {
-  const [status, setStatus] = useState<any>(null);
+  const [status, setStatus] = useState<{ isDatabaseConfigured: boolean; databaseProvider: string; isLocalStorageConfigured: boolean;
+    localStorageVaultPath?: string; isSolidWorksDocumentManagerConfigured: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [database, setDatabase] = useState<any>(null);
+  const [database, setDatabase] = useState<{canConnect: boolean} | null>(null);
   const [error, setError] = useState(false);
 
   const loadStatus = async () => {

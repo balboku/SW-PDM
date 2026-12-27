@@ -38,7 +38,7 @@ const BomTreeNode: React.FC<{
   const isAssembly = displayFileName.toLowerCase().endsWith('.sldasm') || node.childDocumentType === 'Assembly';
 
   const toggleExpand = async () => {
-    if (!isAssembly || !node.childVersionId) return;
+    if (isLoading || !isAssembly || !node.childVersionId) return;
 
     if (!hasLoaded) {
       setIsLoading(true);
@@ -47,6 +47,8 @@ const BomTreeNode: React.FC<{
         const data = await getVersionChildren(node.childVersionId);
         setChildren(data);
         setHasLoaded(true);
+        setIsExpanded(true);
+        return;
       } catch (error) {
         console.error('Failed to load children', error);
         setError(true);

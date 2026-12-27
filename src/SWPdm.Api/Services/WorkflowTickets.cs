@@ -16,10 +16,18 @@ public sealed record WorkflowFileCheck(long DocumentId, string FileName, string 
 public sealed record WorkflowReview(Guid ReviewId, bool CanApply, WorkflowFileCheck[] Files, long[] UpdateDocumentIds,
     IReadOnlyDictionary<string, byte[]> Uploads, string Reason);
 public sealed record WorkflowOutcome(long DocumentId, long VersionId, int VersionNo, string Outcome);
-public sealed class WorkflowTicket
+internal sealed class WorkflowBaseline
 {
     public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
     public DateTimeOffset ExpiresAt { get; } = DateTimeOffset.UtcNow.AddHours(8);
+}
+
+public sealed class WorkflowTicket
+{
+    public WorkflowTicket() : this(new WorkflowBaseline()) { }
+    internal WorkflowTicket(WorkflowBaseline baseline) { Token = baseline.Token; ExpiresAt = baseline.ExpiresAt; }
+    public string Token { get; }
+    public DateTimeOffset ExpiresAt { get; }
     public required long RootDocumentId { get; init; }
     public required WorkflowFile[] Files { get; init; }
     public required WorkflowDocument[] Snapshot { get; init; }
