@@ -57,6 +57,8 @@ public sealed class SolidWorksPackageSession : IDisposable
             // Workflow targets are validated Vault paths supplied by the coordinator, never opened writable here.
             if (referenceTargets?.Contains(Path.GetFullPath(target), StringComparer.OrdinalIgnoreCase) != true) GuardCopy(target);
 #if SOLIDWORKS_DOCUMENT_MANAGER
+        if (Kind(copiedFile) == SwDmDocumentType.swDmDocumentDrawing && replacements.Count != 0)
+            replacements = ResetDrawingChanges(copiedFile, replacements);
         Open(copiedFile, true, document =>
         {
             // Read all configurations/feature references, then initialize the document-wide replacement cache.
@@ -72,7 +74,9 @@ public sealed class SolidWorksPackageSession : IDisposable
                 {
                     var matches = originals.Where(p => Effective(p, changes, copiedFile).Equals(replacement.Key, StringComparison.OrdinalIgnoreCase)).ToArray();
                     if (matches.Length == 0) { cachedComponents.Add(replacement); continue; }
-                    foreach (string original in matches) document.ReplaceReference(original, replacement.Value);
+                    foreach (string original in matches)
+                        if (!original.Equals(replacement.Value, StringComparison.OrdinalIgnoreCase))
+                            document.ReplaceReference(original, replacement.Value);
                 }
                 // Some files carry component-specific replacements whose original PathName remains cached.
                 // Use the exact native occurrence/configuration evidence, never a filename match.
@@ -100,6 +104,51 @@ public sealed class SolidWorksPackageSession : IDisposable
     }
 
 #if SOLIDWORKS_DOCUMENT_MANAGER
+    // Full SolidWorks can stop at the first hop of A -> Vault -> package even
+    // though Document Manager reports the last one. Undo the saved hop on the
+    // guarded copy, close it, then let Rewrite bind A directly to the new target.
+    private IReadOnlyDictionary<string, string> ResetDrawingChanges(string path, IReadOnlyDictionary<string, string> replacements)
+    {
+        var restored = Open(path, true, document =>
+        {
+            var changes = Changes(document);
+            var undo = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (changes.Count == 0) return undo;
+            var search = Search(path);
+            try
+            {
+                var originals = Strings(document.GetAllExternalReferences4(search, out _, out _, out _));
+                foreach (var pair in changes)
+                {
+                    if (pair.Key.Equals(pair.Value, StringComparison.OrdinalIgnoreCase)) continue;
+                    string current = Effective(pair.Value, changes, path);
+                    if (!replacements.TryGetValue(current, out var target) || current.Equals(target, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!originals.Contains(pair.Value, StringComparer.OrdinalIgnoreCase) || !undo.TryAdd(current, pair.Key))
+                        throw new NativeReferenceCacheConflictException();
+                    document.ReplaceReference(pair.Value, pair.Key);
+                }
+                if (undo.Count > 0 && document.Save() != SwDmDocumentSaveError.swDmDocumentSaveErrorNone)
+                    throw new InvalidOperationException("Could not reset the drawing copy's reference cache.");
+                return undo;
+            }
+            finally { Release(search); }
+        });
+        if (restored.Count == 0) return replacements;
+        var remaining = Open(path, false, Changes);
+        var direct = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in replacements)
+        {
+            string source = pair.Key;
+            if (restored.TryGetValue(pair.Key, out var original))
+            {
+                if (remaining.ContainsKey(original)) throw new NativeReferenceCacheConflictException();
+                source = Effective(original, remaining, path);
+            }
+            if (!direct.TryAdd(source, pair.Value)) throw new NativeReferenceCacheConflictException();
+        }
+        return direct;
+    }
+
     private T Open<T>(string path, bool writable, Func<SwDMDocument18, T> action)
     {
         SwDMDocument18? document = null;

@@ -25,6 +25,30 @@ bool? isolatedFailureRestored = null;
 try
 {
     string requestedName = args[1];
+    if (requestedName == "--drawing-rewrite")
+    {
+        // Supply one fresh, single-model drawing and its 3D file in the private cad directory.
+        string cad = Path.Combine(root, "cad");
+        string drawing = Path.Combine(workspace, "copy.slddrw");
+        File.Copy(Directory.GetFiles(cad, "*.slddrw").Single(), drawing);
+        using var session = new SolidWorksPackageSession(key, workspace, Array.Empty<string>());
+        var model = session.Inspect(drawing).References.Single(r => r.Purpose == CadReferencePurpose.DrawingModel);
+        string source = Path.Combine(cad, Path.GetFileName(model.Path));
+        string stored = Path.Combine(workspace, "stored" + Path.GetExtension(source));
+        string packed = Path.Combine(workspace, "packed" + Path.GetExtension(source));
+        File.Copy(source, stored);
+        File.Copy(source, packed);
+        session.Rewrite(drawing, new Dictionary<string, string> { [model.Path] = stored });
+        session.Rewrite(drawing, new Dictionary<string, string> { [stored] = packed });
+        var reopened = session.Inspect(drawing);
+        // The legacy two-hop cache also reports packed as the final path.
+        // Its intermediate stored path remains visible as an alias, however.
+        if (!reopened.References.Single().Path.Equals(packed, StringComparison.OrdinalIgnoreCase) ||
+            reopened.ReferenceAliases.ContainsKey(stored))
+            throw new InvalidOperationException("Drawing retained the intermediate storage reference.");
+        Console.WriteLine("NATIVE_DRAWING_REWRITE_PASS");
+        return;
+    }
     bool geometry = requestedName == "--geometry";
     if (geometry) requestedName = "DEV017-C.sldasm";
     if (requestedName == "--reference-probe") { NativeReferenceProbe.Run(root, key); return; }
