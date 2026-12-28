@@ -51,7 +51,7 @@ public sealed class WorkflowIngestService(PdmDbContext db, PackageWorkflowServic
                         read.References.Count(r => r.IsVirtual == true) != file.VirtualReferenceCount)
                         throw Error("WORKFLOW_NATIVE_MISMATCH", "圖檔類型、組態或虛擬件結構與基準不同，請重建工作預覽。");
                     inspection[file.DocumentId] = read;
-                    var bindings = new List<(CadReference, WorkflowFile)>();
+                    var bindings = new List<(CadReference Reference, WorkflowFile Target)>();
                     foreach (var reference in read.References.Where(r => r.IsVirtual != true))
                     {
                         // Package names carry unique version identity; never resolve arbitrary original filenames.
@@ -61,13 +61,14 @@ public sealed class WorkflowIngestService(PdmDbContext db, PackageWorkflowServic
                             throw Error("WORKFLOW_CONFIGURATION_MISSING", "子文件缺少指定組態，請重新選版。");
                         bindings.Add((reference, target));
                     }
-                    dependencies[file.DocumentId] = bindings;
-                    native.Rewrite(Path.Combine(workspace, file.FileName), bindings.GroupBy(b => b.Item1.Path, StringComparer.OrdinalIgnoreCase)
-                        .ToDictionary(g => g.Key, g => Path.Combine(workspace, g.First().Item2.FileName), StringComparer.OrdinalIgnoreCase));
+                    native.Rewrite(Path.Combine(workspace, file.FileName), bindings.GroupBy(b => b.Reference.Path, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(g => g.Key, g => Path.Combine(workspace, g.First().Target.FileName), StringComparer.OrdinalIgnoreCase));
                     // Do not let full SolidWorks load an unverified external/original file before the final check.
                     var verified = native.Inspect(Path.Combine(workspace, file.FileName));
-                    AssertReferences(verified, read, bindings,
+                    var expected = CanonicalBindings(verified, bindings, workspace);
+                    AssertReferences(verified, read, expected,
                         target => Path.Combine(workspace, target.FileName));
+                    dependencies[file.DocumentId] = expected;
                     var nativeAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     var confirmedTargets = bindings.Select(b => Path.Combine(workspace, b.Item2.FileName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                     void Bind(string original, string target) {
@@ -195,6 +196,36 @@ public sealed class WorkflowIngestService(PdmDbContext db, PackageWorkflowServic
             active.Remove(id); result.Add(id);
         }
         foreach (long id in updates) Visit(id); return result.ToArray();
+    }
+
+    // Before rewrite the component may point to the user's edit directory while
+    // the feature API already resolves its copy in our private directory. Only
+    // collapse this second observation with native proof of the same target.
+    internal static List<(CadReference Reference, WorkflowFile Target)> CanonicalBindings(
+        CadPackageInspection reopened, List<(CadReference Reference, WorkflowFile Target)> bindings, string workspace)
+    {
+        if (reopened.Kind != SolidWorksDocumentKind.Assembly) return bindings;
+        var aliases = new HashSet<(long Version, string Configuration)>();
+        foreach (var (reference, target) in bindings)
+        {
+            if (reference.Purpose != CadReferencePurpose.AssemblyComponent || reference.IsVirtual == true) continue;
+            string local = Path.Combine(workspace, target.FileName);
+            if (!reference.Path.Equals(local, StringComparison.OrdinalIgnoreCase) &&
+                reopened.ReferenceAliases.TryGetValue(reference.Path, out var mapped) &&
+                mapped.Equals(local, StringComparison.OrdinalIgnoreCase))
+                aliases.Add((target.VersionId, reference.ParentConfiguration));
+        }
+        if (aliases.Count == 0) return bindings;
+        return bindings.Where(pair =>
+        {
+            var (reference, target) = pair;
+            return !(reference.Purpose == CadReferencePurpose.DesignDependency &&
+                reference.EvidenceSource == "Package:GetExternalFeatureReferences2" &&
+                reference.IsVirtual is null && reference.IsSuppressed is null &&
+                reference.ChildConfiguration.Length == 0 && reference.OccurrenceName.Length == 0 &&
+                reference.Path.Equals(Path.Combine(workspace, target.FileName), StringComparison.OrdinalIgnoreCase) &&
+                aliases.Contains((target.VersionId, reference.ParentConfiguration)));
+        }).ToList();
     }
 
     private static void AssertReferences(CadPackageInspection actual, CadPackageInspection baseline,
