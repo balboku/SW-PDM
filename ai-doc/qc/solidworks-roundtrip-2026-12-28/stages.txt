@@ -1,0 +1,38 @@
+2026-12-28T10:19:38.5278428+08:00 PASS API matched
+2026-12-28T10:19:39.1375667+08:00 PASS CAD DLL matched
+2026-12-28T10:19:39.3056871+08:00 PASS DM identity TEST-A.SLDPRT
+2026-12-28T10:19:39.5163545+08:00 PASS DM identity TEST-B.SLDASM
+2026-12-28T10:19:39.5415398+08:00 PASS DM identity TEST-R.SLDPRT
+2026-12-28T10:19:39.7821757+08:00 PASS Native B1 -> A1, R1
+2026-12-28T10:19:40.2143413+08:00 PASS Acquire only A, B and R reference-only
+2026-12-28T10:19:40.2210892+08:00 PASS locks=1
+2026-12-28T10:19:40.2262495+08:00 PASS Download retry identical
+2026-12-28T10:19:40.2350440+08:00 PASS Three original v1 files match package
+2026-12-28T10:19:40.2353251+08:00 PASS Known isolated native fixtures
+2026-12-28T10:19:40.2438914+08:00 1. SW: double real extrusion
+2026-12-28T10:20:24.6423023+08:00 PASS 10 to 20 mm; 1000 to 2000 mm3
+2026-12-28T10:20:24.6450785+08:00 PASS Only A geometry file changed
+2026-12-28T10:20:24.6842570+08:00 PASS Only A needs update
+2026-12-28T10:20:24.6859319+08:00 PASS locks=1
+2026-12-28T10:20:24.6863169+08:00 2. SW: production validator rebuild/checkin
+2026-12-28T10:20:50.2834911+08:00 PASS Rebuilt and checked in A2; B1 R1 reused
+2026-12-28T10:20:50.2846960+08:00 PASS locks=
+2026-12-28T10:20:50.2971950+08:00 PASS Current pointers A2 B1 R1
+2026-12-28T10:20:50.3088486+08:00 PASS Retry idempotent, 4 total versions
+2026-12-28T10:20:50.3187021+08:00 PASS A2 storage SHA matched; differs from A1
+2026-12-28T10:20:50.3270058+08:00 PASS Original BOM, private v1 files and fixtures unchanged
+2026-12-28T10:20:50.6338012+08:00 PASS latest B1 references A2 + R1
+2026-12-28T10:20:50.6371140+08:00 PASS latest all package checksums and A storage bytes verified
+2026-12-28T10:20:51.9745536+08:00 latest: new SW process to measure delivered A
+2026-12-28T10:21:18.0219526+08:00 PASS latest reopened A measured 2000.0000000000002 mm3
+2026-12-28T10:21:18.0301106+08:00 latest: open B first, rebuild, save private copy and open again
+2026-12-28T10:22:19.7702416+08:00 PASS latest source package preserved after SW reopen
+2026-12-28T10:22:20.1419234+08:00 PASS saved B1 references A1 + R1
+2026-12-28T10:22:20.1446607+08:00 PASS saved all package checksums and A storage bytes verified
+2026-12-28T10:22:20.1496122+08:00 saved: new SW process to measure delivered A
+2026-12-28T10:22:56.5209945+08:00 PASS saved reopened A measured 1000.0000000000001 mm3
+2026-12-28T10:22:56.5267541+08:00 saved: open B first, rebuild, save private copy and open again
+2026-12-28T10:24:00.4041921+08:00 PASS saved source package preserved after SW reopen
+2026-12-28T10:24:00.4073914+08:00 PASS Original BOM, private v1 files and fixtures unchanged
+2026-12-28T10:24:00.4080814+08:00 PASS locks=
+2026-12-28T10:24:00.4203786+08:00 NATIVE_ROUNDTRIP_PASS
