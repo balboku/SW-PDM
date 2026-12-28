@@ -243,6 +243,8 @@ public static class DocumentEndpoints
             long versionId,
             PdmDbContext dbContext,
             LocalStorageService storageService,
+            SolidWorksDocumentManagerServiceFactory documentManagerFactory,
+            HttpResponse response,
             CancellationToken cancellationToken) =>
         {
             try
@@ -250,7 +252,7 @@ public static class DocumentEndpoints
                 var version = await dbContext.DocumentVersions
                     .AsNoTracking()
                     .Where(x => x.VersionId == versionId)
-                    .Select(x => new { x.ThumbnailStorageId })
+                    .Select(x => new { x.ThumbnailStorageId, x.StorageFileId })
                     .SingleOrDefaultAsync(cancellationToken);
 
                 if (version is null)
@@ -258,13 +260,36 @@ public static class DocumentEndpoints
                     return Results.NotFound(new { title = "Version not found" });
                 }
 
-                if (string.IsNullOrWhiteSpace(version.ThumbnailStorageId))
+                if (!string.IsNullOrWhiteSpace(version.ThumbnailStorageId))
                 {
-                    return Results.NotFound(new { title = "Thumbnail not found" });
+                    try
+                    {
+                        string path = storageService.GetPackageSourcePath(version.ThumbnailStorageId);
+                        if (new FileInfo(path).Length > 0)
+                            return Results.File(path, "image/png");
+                    }
+                    catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        // A missing sidecar can still be recovered from this exact CAD version.
+                    }
                 }
 
-                string thumbnailPath = storageService.GetFilePath(version.ThumbnailStorageId);
-                return Results.File(thumbnailPath, "image/png");
+                string source = storageService.GetPackageSourcePath(version.StorageFileId);
+                try
+                {
+                    using var manager = documentManagerFactory.Create();
+                    if (manager.GetThumbnail(source) is { Length: > 0 } png)
+                    {
+                        response.Headers.CacheControl = "private, max-age=300";
+                        return Results.File(png, "image/png");
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException
+                    or System.Runtime.InteropServices.COMException)
+                {
+                    // Preview support is optional. The Vault UI uses a file icon for empty responses.
+                }
+                return Results.NoContent();
             }
             catch (Exception ex)
             {

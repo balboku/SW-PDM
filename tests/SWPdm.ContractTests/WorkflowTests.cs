@@ -14,18 +14,50 @@ internal sealed class FakeEngineeringValidator : IEngineeringValidator
 {
     public bool Fail;
     public int Calls;
-    public Task ValidateAsync(string workspace, IReadOnlyList<string> files,
+    public byte[]? Preview;
+    public Task<IReadOnlyDictionary<string, byte[]>> ValidateAsync(string workspace, IReadOnlyList<string> files,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> referenceBindings, CancellationToken ct) {
         Calls++; Assert.All(files, f => Assert.StartsWith(workspace, f));
         Assert.All(files, f => Assert.True(referenceBindings.ContainsKey(f)));
         Assert.All(referenceBindings.Values.SelectMany(b => b.Values), target => Assert.StartsWith(workspace, target));
         if (Fail) throw WorkflowTickets.Error("ENGINEERING_VALIDATION_FAILED", "合成測試故障：未通過工程重建。");
-        return Task.CompletedTask;
+        return Task.FromResult<IReadOnlyDictionary<string, byte[]>>(Preview == null
+            ? new Dictionary<string, byte[]>() : files.ToDictionary(f => f, _ => Preview));
     }
 }
 
 public sealed partial class PackageTests
 {
+    [Fact]
+    public async Task WorkflowStoresNewDrawingPreviewWithoutChangingOldVersion()
+    {
+        await using var h = await Fixture();
+        const string oldUrl = "/api/versions/4/thumbnail";
+        Assert.Equal(HttpStatusCode.NotFound, (await h.Client.GetAsync("/api/versions/99999/thumbnail")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await h.Client.GetAsync(oldUrl)).StatusCode);
+        var plan = await WorkflowPlan(h, 4);
+        string token = plan.GetProperty("token").GetString()!;
+        await WorkflowLock(h, token, [4]);
+        SetWorkflowParser(h, plan);
+        const string drawing = "v4__drawing.slddrw";
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        h.Parser.Files[drawing] = h.Parser.Files[drawing] with { ThumbnailData = [1, 2, 3] };
+        h.Engineering.Preview = png;
+        var review = await WorkflowCheck(h, token, await WorkflowEdit(await WorkflowDownload(h, token), drawing));
+        await WorkflowApply(h, token, review);
+        await h.WithDb(async db => {
+            var current = await db.DocumentVersions.SingleAsync(v => v.DocumentId == 4 && v.VersionNo == 2);
+            Assert.NotNull(current.ThumbnailStorageId);
+            Assert.Null((await db.DocumentVersions.FindAsync(4L))!.ThumbnailStorageId);
+            string url = $"/api/versions/{current.VersionId}/thumbnail";
+            using var response = await h.Client.GetAsync(url);
+            Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(png, await response.Content.ReadAsByteArrayAsync());
+            File.Delete(Path.Combine(h.Vault, current.ThumbnailStorageId!));
+            Assert.Equal(HttpStatusCode.NoContent, (await h.Client.GetAsync(url)).StatusCode);
+        });
+    }
+
     [Fact]
     public async Task WorkflowNativeCacheConflictAtApplyPreservesSelectedVersionsAndHistory()
     {

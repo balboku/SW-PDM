@@ -10,7 +10,7 @@ using SolidWorks.Interop.sldworks;
 
 public interface IEngineeringValidator
 {
-    Task ValidateAsync(string workspace, IReadOnlyList<string> orderedFiles,
+    Task<IReadOnlyDictionary<string, byte[]>> ValidateAsync(string workspace, IReadOnlyList<string> orderedFiles,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> referenceBindings, CancellationToken ct);
 }
 
@@ -85,7 +85,7 @@ public sealed class SolidWorksEngineeringValidator(ILogger<SolidWorksEngineering
         finally { Marshal.FinalReleaseComObject(configuration); Marshal.FinalReleaseComObject(manager); }
     }
 #endif
-    public async Task ValidateAsync(string workspace, IReadOnlyList<string> orderedFiles,
+    public async Task<IReadOnlyDictionary<string, byte[]>> ValidateAsync(string workspace, IReadOnlyList<string> orderedFiles,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> referenceBindings, CancellationToken ct)
     {
 #if SOLIDWORKS_FULL_ENGINEERING
@@ -101,6 +101,7 @@ public sealed class SolidWorksEngineeringValidator(ILogger<SolidWorksEngineering
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var workerToken = cancellation.Token;
         int abandoned = 0;
+        var previews = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         Active.TryAdd(privateRoot, 0);
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() => {
@@ -110,7 +111,7 @@ public sealed class SolidWorksEngineeringValidator(ILogger<SolidWorksEngineering
                 string stage = "啟動";
                 try
                 {
-                    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+                    if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1)) throw new PlatformNotSupportedException();
                     if (Process.GetProcessesByName("SLDWORKS").Length != 0)
                         throw WorkflowTickets.Error("ENGINEERING_BUSY", "請先儲存並關閉目前 SolidWorks，再重新預檢入庫；系統不會操作既有工作階段。");
                     var type = Type.GetTypeFromProgID("SldWorks.Application")
@@ -201,6 +202,27 @@ public sealed class SolidWorksEngineeringValidator(ILogger<SolidWorksEngineering
                             if (!(bool)model.Save3(1, ref errors, ref warnings) || errors != 0 || warnings != 0)
                                 throw new InvalidOperationException("Save warning/error.");
                             if (model.Extension.NeedsRebuild2 != 0) throw new InvalidOperationException("Saved document still requires rebuild.");
+                            // Save3 can retain the original embedded preview even after a geometry change.
+                            // Fit only after saving, so we do not persist a camera change to the CAD file.
+                            stage = "產生重建後縮圖";
+                            model.ViewZoomtofit2();
+                            if (kind == 2 && model.ActiveView is IModelView view)
+                            {
+                                // The export is 4:3 even when the native window used for fit is wider.
+                                try { view.ZoomByFactor(0.8); }
+                                finally { Marshal.ReleaseComObject(view); }
+                            }
+                            model.GraphicsRedraw2();
+                            string bitmap = Path.Combine(privateRoot, Guid.NewGuid().ToString("N") + ".bmp");
+                            if (!model.SaveBMP(bitmap, 640, 480))
+                                throw new InvalidOperationException("Rebuilt preview export failed.");
+                            using (var image = new System.Drawing.Bitmap(bitmap))
+                            using (var png = new MemoryStream())
+                            {
+                                image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                                previews.Add(full, png.ToArray());
+                            }
+                            File.Delete(bitmap);
                             // Closing the last document terminates a UserControl=false background session.
                             // Keep this private session alive through all files; ExitApp below closes it once.
                         }
@@ -226,7 +248,7 @@ public sealed class SolidWorksEngineeringValidator(ILogger<SolidWorksEngineering
             }) { IsBackground = true, Name = "SWPDM isolated engineering validation" };
             try { thread.SetApartmentState(ApartmentState.STA); thread.Start(); }
             catch { Active.TryRemove(privateRoot, out _); NativeGate.Release(); throw; }
-            try { await completion.Task.WaitAsync(TimeSpan.FromMinutes(3), ct); }
+            try { await completion.Task.WaitAsync(TimeSpan.FromMinutes(3), ct); return previews; }
             catch (TimeoutException) {
                 Interlocked.Exchange(ref abandoned, 1); cancellation.Cancel();
                 throw WorkflowTickets.Error("ENGINEERING_TIMEOUT", "SolidWorks 工程驗證逾時，未建立新版。請檢查啟動／授權狀態；背景原生作業結束前不再啟動另一份驗證。");

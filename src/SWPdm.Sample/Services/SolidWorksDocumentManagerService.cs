@@ -400,103 +400,18 @@ public sealed class SolidWorksDocumentManagerService : IDisposable
 
     private static byte[]? ReadThumbnailData(SwDMDocument18 document)
     {
-        // 策略 1: 嘗試 PNG 預覽 (高品質)
+        // IPictureDisp is not a byte array. Use the typed COM overload with its required out parameter.
         try
         {
-            object? pngPreview = document.GetPreviewPNGBitmap(out SwDmPreviewError pngError);
-            if (pngError == SwDmPreviewError.swDmPreviewErrorNone && pngPreview is not null)
-            {
-                byte[]? bytes = ConvertPreviewObjectToByteArray(pngPreview);
-                if (bytes is { Length: > 0 }) return bytes;
-            }
+            var preview = ((ISwDMDocument11)document).GetPreviewPNGBitmapBytes(out var error);
+            return error == SwDmPreviewError.swDmPreviewErrorNone &&
+                preview is byte[] bytes && bytes is [137, 80, 78, 71, 13, 10, 26, 10, ..] ? bytes : null;
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException)
         {
-            // 忽略高品質預覽失敗，嘗試備援方案
-        }
-
-        // 策略 2: 嘗試 BMP 預覽 (相容性較高)
-        try
-        {
-            object? bmpPreview = document.GetPreviewBitmap(out SwDmPreviewError bmpError);
-            if (bmpError == SwDmPreviewError.swDmPreviewErrorNone && bmpPreview is not null)
-            {
-                byte[]? bytes = ConvertPreviewObjectToByteArray(bmpPreview);
-                if (bytes is { Length: > 0 }) return bytes;
-            }
-        }
-        catch (Exception)
-        {
-            // 忽略
-        }
-
-        // 策略 3: 嘗試透過反射調用隱藏的 GetPreviewPNGBitmapBytes (部分版本適用)
-        byte[]? previewBytes = TryReadPreviewBytesByName(
-            document,
-            "GetPreviewPNGBitmapBytes",
-            "GetPreviewBitmapBytes");
-
-        return previewBytes;
-    }
-
-    private static byte[]? TryReadPreviewBytesByName(object document, params string[] methodNames)
-    {
-        foreach (string methodName in methodNames)
-        {
-            try
-            {
-                // 使用 dynamic 來避開 .NET Core 對 COM 物件反射的限制
-                dynamic dynDoc = document;
-                object? result = null;
-
-                if (methodName == "GetPreviewPNGBitmapBytes") result = dynDoc.GetPreviewPNGBitmapBytes();
-                else if (methodName == "GetPreviewBitmapBytes") result = dynDoc.GetPreviewBitmapBytes();
-
-                byte[]? previewBytes = ConvertPreviewObjectToByteArray(result);
-                if (previewBytes is not null)
-                {
-                    return previewBytes;
-                }
-            }
-            catch (Exception)
-            {
-                // 忽略動態調用失敗
-            }
-        }
-
-        return null;
-    }
-
-    private static byte[]? ConvertPreviewObjectToByteArray(object? preview)
-    {
-        if (preview is null)
-        {
+            // A preview is optional; older providers may not implement this interface.
             return null;
         }
-
-        if (preview is byte[] bytes)
-        {
-            return bytes.Length == 0 ? null : bytes;
-        }
-
-        if (preview is Array array)
-        {
-            byte[] result = new byte[array.Length];
-            for (int i = 0; i < array.Length; i++)
-            {
-                object? value = array.GetValue(i);
-                if (value is not byte byteValue)
-                {
-                    return null;
-                }
-
-                result[i] = byteValue;
-            }
-
-            return result.Length == 0 ? null : result;
-        }
-
-        return null;
     }
 
     private static SwDmDocumentType ResolveInteropDocumentType(string filePath)

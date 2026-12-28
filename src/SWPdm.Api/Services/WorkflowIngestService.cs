@@ -87,7 +87,7 @@ public sealed class WorkflowIngestService(PdmDbContext db, PackageWorkflowServic
                 }
             }
             var ordered = Order(review.UpdateDocumentIds, dependencies);
-            await engineering.ValidateAsync(workspace, ordered.Select(id => Path.Combine(workspace, files[id].FileName)).ToArray(), engineeringBindings, ct);
+            var previews = await engineering.ValidateAsync(workspace, ordered.Select(id => Path.Combine(workspace, files[id].FileName)).ToArray(), engineeringBindings, ct);
             if (ticket.Files.Sum(f => new FileInfo(Path.Combine(workspace, f.FileName)).Length) > MaxUploadBytes)
                 throw Error("WORKFLOW_LIMIT", "重建後工作套件超過64MiB，請縮小範圍；未建立新版。");
             // Validate again after potentially long native work; do not retain stale locks or versions.
@@ -127,11 +127,19 @@ public sealed class WorkflowIngestService(PdmDbContext db, PackageWorkflowServic
                 string originalName = (await db.DocumentVersions.AsNoTracking().SingleAsync(v => v.VersionId == file.VersionId, ct)).OriginalFileName;
                 string storageId = await storage.UploadBytesAsync(content, originalName, file.DocumentType, ct);
                 createdStorage.Add(storageId);
+                string? thumbnailId = null;
+                if (previews.GetValueOrDefault(path) is { Length: > 0 } preview)
+                {
+                    thumbnailId = await storage.UploadBytesAsync(preview,
+                        Path.GetFileNameWithoutExtension(originalName) + "_thumbnail.png", "Thumbnails", ct);
+                    createdStorage.Add(thumbnailId);
+                }
                 string destination = storage.GetPackageSourcePath(storageId);
                 allowedTargets.Add(destination);
                 var version = new PdmDocumentVersion { DocumentId = id, VersionNo = number, RevisionLabel = file.RevisionLabel,
                     ChangeReason = $"{review.Reason} [工作:{ticket.Token[..12]};操作人:{ticket.Actor};來源VerId:{file.VersionId}]",
                     OriginalFileName = originalName, SourceFilePath = destination, StorageFileId = storageId,
+                    ThumbnailStorageId = thumbnailId,
                     VaultRelativePath = storageId, ChecksumSha256 = PackageWorkflowService.Hash(content), FileSizeBytes = content.LongLength,
                     ParsedAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow, LifecycleState = "WIP" };
                 db.DocumentVersions.Add(version); await db.SaveChangesAsync(ct);

@@ -81,7 +81,18 @@ public sealed class SolidWorksPackageSession : IDisposable
                 // Some files carry component-specific replacements whose original PathName remains cached.
                 // Use the exact native occurrence/configuration evidence, never a filename match.
                 foreach (var replacement in cachedComponents)
-                    RewriteCachedComponents(document, evidence, replacement.Key, replacement.Value);
+                {
+                    // Do not stack an occurrence replacement on top of a document replacement:
+                    // after relocation SolidWorks tries the deleted absolute staging path first.
+                    bool alreadyRewritten = referenceTargets == null && evidence.References.Any(r =>
+                        r.Purpose == CadReferencePurpose.DesignDependency &&
+                        r.EvidenceSource == "Package:GetExternalFeatureReferences2" &&
+                        replacements.TryGetValue(r.Path, out var target) &&
+                        target.Equals(replacement.Value, StringComparison.OrdinalIgnoreCase) &&
+                        originals.Any(p => Effective(p, changes, copiedFile).Equals(r.Path, StringComparison.OrdinalIgnoreCase)));
+                    if (!alreadyRewritten)
+                        RewriteCachedComponents(document, evidence, replacement.Key, replacement.Value);
+                }
                 if (document.Save() != SwDmDocumentSaveError.swDmDocumentSaveErrorNone)
                     throw new InvalidOperationException("Document Manager could not save the package copy.");
                 return true;

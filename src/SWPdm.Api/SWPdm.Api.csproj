@@ -20,7 +20,9 @@
     <SolidWorksFullInteropDll Condition="'$(SolidWorksFullInteropDll)' == ''">$(ProgramFiles)/SOLIDWORKS Corp/SOLIDWORKS/api/redist/SolidWorks.Interop.sldworks.dll</SolidWorksFullInteropDll>
   </PropertyGroup>
   <PropertyGroup Condition="Exists('$(SolidWorksFullInteropDll)')"><DefineConstants>$(DefineConstants);SOLIDWORKS_FULL_ENGINEERING</DefineConstants></PropertyGroup>
-  <ItemGroup Condition="Exists('$(SolidWorksFullInteropDll)')"><Reference Include="SolidWorks.Interop.sldworks"><HintPath>$(SolidWorksFullInteropDll)</HintPath><EmbedInteropTypes>false</EmbedInteropTypes><Private>true</Private></Reference></ItemGroup>
+  <ItemGroup Condition="Exists('$(SolidWorksFullInteropDll)')">
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
+    <Reference Include="SolidWorks.Interop.sldworks"><HintPath>$(SolidWorksFullInteropDll)</HintPath><EmbedInteropTypes>false</EmbedInteropTypes><Private>true</Private></Reference></ItemGroup>
 
   <ItemGroup Condition="Exists('$(SolidWorksDocumentManagerDll)')">
     <Reference Include="SolidWorks.Interop.swdocumentmgr">

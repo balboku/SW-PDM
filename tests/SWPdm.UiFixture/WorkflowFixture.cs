@@ -31,8 +31,8 @@ public sealed class UiWorkflowCad : ICadPackageSessionFactory, ICadPackageSessio
 }
 public sealed class UiWorkflowEngineering : IEngineeringValidator
 {
-    public Task ValidateAsync(string workspace, IReadOnlyList<string> files,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> referenceBindings, CancellationToken ct) => Task.CompletedTask;
+    public Task<IReadOnlyDictionary<string, byte[]>> ValidateAsync(string workspace, IReadOnlyList<string> files,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> referenceBindings, CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<string, byte[]>>(new Dictionary<string, byte[]>());
 }
 public static class WorkflowFixture
 {

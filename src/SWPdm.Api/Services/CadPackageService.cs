@@ -83,7 +83,65 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
         public string BomHash = "";
         public bool Expanded;
     }
-    private sealed record Binding(string Original, long Target, string Configuration, string ParentConfiguration, CadReferencePurpose Purpose, bool? Suppressed);
+    internal sealed record Binding(CadReference Reference, long Target)
+    {
+        public string Original => Reference.Path;
+        public string Configuration => Reference.ChildConfiguration;
+        public string ParentConfiguration => Reference.ParentConfiguration;
+        public CadReferencePurpose Purpose => Reference.Purpose;
+        public bool? Suppressed => Reference.IsSuppressed;
+    }
+
+    private static bool FeatureOnly(CadReference r) => r is {
+        Purpose: CadReferencePurpose.DesignDependency, EvidenceSource: "Package:GetExternalFeatureReferences2",
+        IsVirtual: null, IsSuppressed: null, ChildConfiguration: "", OccurrenceName: ""
+    };
+
+    // The component API can retain the original path even when the document API has
+    // replaced the resolved reference. Require the exact same occurrence, the same
+    // selected version and native proof of the resolved path after relocation.
+    internal static CadPackageInspection ReconcileMovedComponents(List<Binding> bindings,
+        CadPackageInspection reopened, Func<long, string> destination)
+    {
+        if (reopened.Kind != SolidWorksDocumentKind.Assembly) return reopened;
+        var aliases = new Dictionary<string, string>(reopened.ReferenceAliases, StringComparer.OrdinalIgnoreCase);
+        var references = reopened.References.ToArray();
+        foreach (var component in bindings.Where(b => b.Purpose == CadReferencePurpose.AssemblyComponent &&
+            b.Reference.IsVirtual == false && b.Reference.OccurrenceName.Length > 0))
+        {
+            if (!reopened.ReferenceAliases.TryGetValue(component.Original, out var cached) ||
+                !cached.Equals(component.Original, StringComparison.OrdinalIgnoreCase)) continue;
+            var target = destination(component.Target);
+            if (!bindings.Any(b => b.Target == component.Target && b.ParentConfiguration == component.ParentConfiguration &&
+                FeatureOnly(b.Reference) && aliases.TryGetValue(b.Original, out var mapped) &&
+                mapped.Equals(target, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!references.Any(r => FeatureOnly(r) && r.ParentConfiguration == component.ParentConfiguration &&
+                r.Path.Equals(target, StringComparison.OrdinalIgnoreCase))) continue;
+            int index = Array.IndexOf(references, component.Reference);
+            if (index < 0) continue;
+            references[index] = component.Reference with { Path = target };
+            aliases[component.Original] = target;
+        }
+        return reopened with { References = references, ReferenceAliases = aliases };
+    }
+
+    internal static void CollapseRelocatedAliases(List<Binding> bindings, CadPackageInspection reopened,
+        Func<long, string> destination)
+    {
+        if (reopened.Kind != SolidWorksDocumentKind.Assembly) return;
+        bool MapsToCopy(Binding b) => reopened.ReferenceAliases.TryGetValue(b.Original, out var path) &&
+            path.Equals(destination(b.Target), StringComparison.OrdinalIgnoreCase);
+
+        // A moved assembly may report the saved component and a separate resolved feature path.
+        // Keep both through native rewrite. Only the reopened copy can prove they converged.
+        var components = bindings.Where(b => b.Purpose == CadReferencePurpose.AssemblyComponent &&
+                b.Reference.IsVirtual == false && b.ParentConfiguration.Length > 0 && MapsToCopy(b))
+            .Select(b => (b.Target, b.ParentConfiguration)).ToHashSet();
+        bindings.RemoveAll(b => FeatureOnly(b.Reference) && components.Contains((b.Target, b.ParentConfiguration)) && MapsToCopy(b) &&
+            reopened.References.Any(r => r.Purpose == CadReferencePurpose.AssemblyComponent && r.IsVirtual == false &&
+                r.ParentConfiguration == b.ParentConfiguration &&
+                r.Path.Equals(destination(b.Target), StringComparison.OrdinalIgnoreCase)));
+    }
 
     private sealed class Builder(PdmDbContext db, LocalStorageService storage, ICadPackageSessionFactory factory,
         string workspace, bool latest, Dictionary<long, long> overrides, bool drawings, CancellationToken ct)
@@ -148,7 +206,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                             await Expand();
                         }
                         if (target == node.Version.VersionId) throw Error("PACKAGE_REFERENCE_CYCLE", "套件參照出現循環，未建立ZIP。", node);
-                        node.Bindings.Add(new(reference.Path, target, reference.ChildConfiguration, reference.ParentConfiguration, reference.Purpose, reference.IsSuppressed));
+                        node.Bindings.Add(new(reference, target));
                     }
                     foreach (var link in node.Bom)
                         if (!node.Bindings.Any(b => b.Target == link.Target &&
@@ -194,6 +252,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                     !reopened.Configurations.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(node.Inspection.Configurations) ||
                     reopened.References.Count(r => r.IsVirtual == true) != node.Inspection.References.Count(r => r.IsVirtual == true))
                     throw Error("PACKAGE_RELOCATION_FAILED", "重寫後圖檔類型、組態或虛擬件證據改變，未提供套件。", node);
+                reopened = ReconcileMovedComponents(node.Bindings, reopened, id => Path.Combine(work, nodes[id].Name));
                 var expected = node.Bindings.Select(b => nodes[b.Target].Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var reference in reopened.References.Where(r => r.IsVirtual != true))
@@ -205,6 +264,7 @@ public sealed class CadPackageService(PdmDbContext db, LocalStorageService stora
                     actual.Add(Path.GetFileName(full));
                 }
                 if (!expected.SetEquals(actual)) throw Error("PACKAGE_RELOCATION_FAILED", "搬移後參照數量或目標不符，未產生ZIP。", node);
+                CollapseRelocatedAliases(node.Bindings, reopened, id => Path.Combine(work, nodes[id].Name));
                 foreach (var binding in node.Bindings.Where(b => !string.IsNullOrWhiteSpace(b.ParentConfiguration)))
                     if (!reopened.References.Any(r => Path.GetFileName(r.Path).Equals(nodes[binding.Target].Name, StringComparison.OrdinalIgnoreCase) &&
                         r.ParentConfiguration.Equals(binding.ParentConfiguration, StringComparison.OrdinalIgnoreCase) &&
