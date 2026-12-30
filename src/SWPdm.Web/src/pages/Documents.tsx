@@ -405,6 +405,7 @@ export default function Documents() {
   const [optionsFailed, setOptionsFailed] = useState(false);
   const [packageProblem, setPackageProblem] = useState<PackageProblem | null>(null);
   const [includeDrawings, setIncludeDrawings] = useState(true);
+  const [drawingHistoryNo, setDrawingHistoryNo] = useState<number | null>(null);
   const [relationData, setRelationData] = useState<(Pick<IdentityChangePanelProps, 'identityOrigin' | 'derivedDocuments'> & { references: RelatedDrawing[]; drawings: RelatedDrawing[] }) | null>(null);
   const [isRelationLoading, setIsRelationLoading] = useState(false);
   const [relationError, setRelationError] = useState('');
@@ -562,7 +563,8 @@ export default function Documents() {
     }
   };
 
-  const handlePackAndGoClick = async (versionId: number, retry = false) => {
+  const handlePackAndGoClick = async (versionId: number, options: { retry?: boolean; drawingVersion?: number } = {}) => {
+    const historyNo = options.retry ? drawingHistoryNo : options.drawingVersion ?? null;
     packageTargetRef.current = versionId;
     setIsPackageOptionsLoading(true);
     setPackAndGoTarget(versionId);
@@ -572,7 +574,10 @@ export default function Documents() {
     setPackAndGoPreviewError('');
     setPackageProblem(null);
     setOptionsFailed(false);
-    if (!retry) setIncludeDrawings(true);
+    if (!options.retry) {
+      setDrawingHistoryNo(historyNo);
+      setIncludeDrawings(historyNo === null);
+    }
 
     try {
       const result = await checkAssemblyUpdates(versionId);
@@ -580,7 +585,9 @@ export default function Documents() {
       if (!Array.isArray(result?.updates) || !Array.isArray(result.relatedDrawings)) throw new Error('Incomplete package options');
       const { updates, relatedDrawings: drawings } = result;
       const selections = updates.reduce((acc: Record<number, number>, item: PackageUpdate) => {
-        const defaultVersionId = item.currentVersionId ?? item.versions?.[0]?.versionId ?? item.sourceVersionId;
+        const defaultVersionId = historyNo !== null
+          ? item.sourceVersionId
+          : item.currentVersionId ?? item.versions?.[0]?.versionId ?? item.sourceVersionId;
         acc[item.sourceVersionId] = Number(defaultVersionId);
         return acc;
       }, {});
@@ -607,6 +614,7 @@ export default function Documents() {
     setPackAndGoRelatedDrawings([]);
     setPackAndGoPreviewError('');
     setIncludeDrawings(true);
+    setDrawingHistoryNo(null);
   };
 
   const handlePackAndGoDownload = async (mode: 'original' | 'selected') => {
@@ -1168,7 +1176,7 @@ export default function Documents() {
                                 </button>
                                 {canPackAndGo && (
                                   <button
-                                    onClick={() => handlePackAndGoClick(v.versionId)}
+                                    onClick={() => handlePackAndGoClick(v.versionId, selectedDoc.documentType === 'Drawing' ? { drawingVersion: v.versionNo } : {})}
                                     className="inline-flex h-8 w-8 items-center justify-center rounded border border-gray-700 bg-gray-800 text-gray-400 hover:border-[#D4AF37]/60 hover:text-[#D4AF37] transition-colors"
                                     title="Pack & Go"
                                     aria-label={`下載 Ver. ${v.versionNo} Pack & Go`}
@@ -1236,14 +1244,16 @@ export default function Documents() {
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-300">
-            下載前確認套件範圍。預設保留原簽入 BOM，並包含目前找到的關聯 2D 工程圖。
+            {drawingHistoryNo !== null
+              ? `已選工程圖 Ver. ${drawingHistoryNo}。預設只下載此版工程圖及原簽入時所需的 3D 檔案。`
+              : '下載前確認套件範圍。預設保留原簽入 BOM，並包含目前找到的關聯 2D 工程圖。'}
           </p>
           {isPackageOptionsLoading && <p role="status" className="text-sm text-gray-300">正在載入版本及工程圖，請稍候…</p>}
 
           {packAndGoPreviewError && (
             <div ref={packageErrorRef} className="break-all rounded border border-red-900/40 bg-red-950/20 p-3 text-xs text-red-300" role="alert">
               <p className="font-medium">{optionsFailed ? '套件範圍尚未載入，暫不能下載。' : '套件尚未建立；請修正參照或調整版本／工程圖範圍後重試。'}</p>
-              {optionsFailed && packAndGoTarget && <button type="button" className="mt-2 rounded border px-3 py-2" onClick={() => void handlePackAndGoClick(packAndGoTarget, true)}>重新載入套件範圍</button>}
+              {optionsFailed && packAndGoTarget && <button type="button" className="mt-2 rounded border px-3 py-2" onClick={() => void handlePackAndGoClick(packAndGoTarget, { retry: true })}>重新載入套件範圍</button>}
               <p className="mt-1 text-red-400">{packAndGoPreviewError}</p>
               {packageProblem?.code && <details className="mt-2"><summary className="cursor-pointer">查看受影響檔案與錯誤碼</summary>
                 <p className="mt-2">{packageProblem.code}</p>
@@ -1271,7 +1281,9 @@ export default function Documents() {
                   包含關聯 2D 工程圖（{isPackageOptionsLoading ? '載入中' : packAndGoRelatedDrawings.length}）
                 </p>
                 <p className="mt-1 text-xs leading-5 text-gray-400">
-                  {packAndGoRelatedDrawings.length > 0
+                  {drawingHistoryNo !== null
+                    ? '勾選會額外加入關聯工程圖的目前版本，可能同時包含新舊版。不勾選仍會下載所選工程圖。'
+                    : packAndGoRelatedDrawings.length > 0
                     ? '會加入下列工程圖的目前版本；取消勾選可只下載 BOM。'
                     : '目前沒有找到可加入的工程圖；可先完成批次匯入或檢查工程圖參考。'}
                 </p>
@@ -1306,7 +1318,9 @@ export default function Documents() {
             >
               <span className="block font-medium text-white">{isPackageBusy ? '正在檢查與建立套件…' : '下載原簽入版本'}</span>
               <span className="mt-1 block text-xs text-gray-400">
-                維持當初 BOM；工程圖依上方勾選加入
+                {drawingHistoryNo !== null
+                  ? `工程圖 Ver. ${drawingHistoryNo} 與原簽入的 3D 檔案${includeDrawings ? '，另含關聯工程圖目前版本' : ''}`
+                  : '維持當初 BOM；工程圖依上方勾選加入'}
               </span>
             </button>
 
